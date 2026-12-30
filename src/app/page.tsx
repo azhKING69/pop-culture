@@ -144,7 +144,7 @@ export default function HomePage() {
   const progress = activeShow ? getSeriesProgress(activeShow) : null;
 
   return (
-    <div className="flex min-h-[calc(100vh-105px)] flex-col animate-fade-up">
+    <div className="flex min-h-[calc(100vh-73px)] flex-col animate-fade-up">
       {/* 1. 35mm Celluloid Filmstrip Marquee */}
       <div className="filmstrip-wrapper relative z-10 w-full shrink-0 overflow-hidden bg-[#241b16]">
         <div className="filmstrip-sprockets" />

@@ -87,6 +87,17 @@ export default function SettingsPage() {
           </div>
         </section>
       </div>
+
+      <div className="pt-8 text-center">
+        <a
+          href="https://www.instagram.com/zizzyesque/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-ticket text-xs font-semibold tracking-[0.08em] text-[#bf574f] transition-opacity hover:opacity-75"
+        >
+          © zizzyesque
+        </a>
+      </div>
     </div>
   );
 }
