@@ -1,0 +1,539 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { ArrowLeft, Check, Edit3, Heart, Plus, Search, Trash2, X } from "lucide-react";
+import { useArchive } from "@/context/ArchiveContext";
+import { FAVORITES_LIST_ID } from "@/lib/storage";
+import { resolvePosterUrl } from "@/lib/poster-url";
+import { CinemaPoster } from "@/components/CinemaPoster";
+import { MediaCard } from "@/components/MediaCard";
+
+export default function MyListsPage() {
+  const {
+    items,
+    userLists,
+    createUserList,
+    updateUserList,
+    deleteUserList,
+    toggleItemInUserList,
+  } = useArchive();
+
+  const [selectedListId, setSelectedListId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [removeMode, setRemoveMode] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState("");
+  const [pickerFilter, setPickerFilter] = useState<"all" | "in" | "out">("all");
+
+  const [name, setName] = useState("");
+  const [subtitle, setSubtitle] = useState("");
+  const [description, setDescription] = useState("");
+
+  const activeList = selectedListId
+    ? userLists.find((l) => l.id === selectedListId) || null
+    : null;
+
+  const pickerItems = useMemo(() => {
+    if (!activeList) return [];
+    const q = pickerQuery.trim().toLowerCase();
+    return items.filter((it) => {
+      const included = activeList.itemIds.includes(it.id);
+      if (pickerFilter === "in" && !included) return false;
+      if (pickerFilter === "out" && included) return false;
+      if (!q) return true;
+      return `${it.title} ${it.year} ${it.director} ${it.genres.join(" ")}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [activeList, items, pickerQuery, pickerFilter]);
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    const created = createUserList(name, subtitle, description);
+    setName("");
+    setSubtitle("");
+    setDescription("");
+    setCreateOpen(false);
+    setSelectedListId(created.id);
+  };
+
+  const openEdit = () => {
+    if (!activeList || activeList.locked) return;
+    setName(activeList.name);
+    setSubtitle(activeList.subtitle);
+    setDescription(activeList.description);
+    setEditOpen(true);
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeList || activeList.locked || !name.trim()) return;
+    updateUserList(activeList.id, {
+      name: name.trim(),
+      subtitle: subtitle.trim() || "Personal List",
+      description: description.trim(),
+    });
+    setEditOpen(false);
+  };
+
+  if (activeList) {
+    const isFavorites = activeList.id === FAVORITES_LIST_ID || Boolean(activeList.locked);
+    const listItems = activeList.itemIds
+      .map((id) => items.find((it) => it.id === id))
+      .filter((x): x is NonNullable<typeof x> => Boolean(x))
+      .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+
+    return (
+      <div className="space-y-6 animate-fade-up">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedListId(null);
+              setPickerOpen(false);
+              setRemoveMode(false);
+              setPickerQuery("");
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
+          >
+            <ArrowLeft className="h-4 w-4" /> My Lists
+          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setPickerOpen((o) => !o);
+                setRemoveMode(false);
+              }}
+              className="ribbon-btn ribbon-btn-teal"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {pickerOpen ? "Done Adding" : "Add"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRemoveMode((m) => !m);
+                setPickerOpen(false);
+              }}
+              className={`inline-flex h-10 items-center gap-1.5 border px-3.5 text-xs font-bold transition-colors ${
+                removeMode
+                  ? "border-[#bf574f] bg-[#bf574f] text-[#f6f0df]"
+                  : "border-[#5c4b3f]/35 bg-[#f6f0df] text-[#342821] hover:border-[#bf574f] hover:text-[#bf574f]"
+              }`}
+            >
+              <X className="h-3.5 w-3.5" />
+              {removeMode ? "Done" : "Remove"}
+            </button>
+            {!isFavorites && (
+              <>
+                <button
+                  type="button"
+                  onClick={openEdit}
+                  className="inline-flex h-10 items-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] px-3.5 text-xs font-bold text-[#342821] hover:border-[#bf574f]"
+                >
+                  <Edit3 className="h-3.5 w-3.5" /> Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Delete list "${activeList.name}"?`)) {
+                      deleteUserList(activeList.id);
+                      setSelectedListId(null);
+                    }
+                  }}
+                  className="inline-flex h-10 items-center gap-1.5 border border-[#bf574f] px-3.5 text-xs font-bold text-[#bf574f] hover:bg-[#bf574f] hover:text-[#f6f0df]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="retro-card border-l-4 border-l-[#bf574f] p-6">
+          <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
+            {listItems.length} {listItems.length === 1 ? "title" : "titles"}
+            {!isFavorites && activeList.subtitle ? ` · ${activeList.subtitle}` : ""}
+          </p>
+          <h1 className="mt-1 flex items-center gap-3 font-display text-4xl font-extrabold text-[#bf574f]">
+            {isFavorites && <Heart className="h-8 w-8 fill-[#bf574f] text-[#bf574f]" />}
+            <span>{activeList.name}</span>
+          </h1>
+          {activeList.description && (
+            <p className="mt-2 max-w-2xl text-sm text-[#5c4b3f]">{activeList.description}</p>
+          )}
+        </div>
+
+        {pickerOpen && (
+          <div className="retro-card space-y-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="relative min-w-[220px] flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
+                <input
+                  value={pickerQuery}
+                  onChange={(e) => setPickerQuery(e.target.value)}
+                  placeholder={
+                    isFavorites
+                      ? "Search titles to favorite or unfavorite..."
+                      : "Search titles to add or remove..."
+                  }
+                  className="h-9 w-full border border-[#5c4b3f]/32 bg-[#eae1c9] pl-9 pr-8 text-sm text-[#342821] placeholder-[#7d6b5c] focus:border-[#bf574f] focus:outline-none"
+                />
+                {pickerQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setPickerQuery("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7d6b5c]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {([
+                  ["all", "All"],
+                  ["in", `In List (${listItems.length})`],
+                  ["out", "Not Added"],
+                ] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setPickerFilter(key)}
+                    className={`ribbon-pill ${
+                      pickerFilter === key
+                        ? "bg-[#342821] text-[#f6f0df]"
+                        : "bg-[#eae1c9] text-[#5c4b3f] hover:bg-[#dcd0b2]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid max-h-[380px] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+              {pickerItems.map((it) => {
+                const included = activeList.itemIds.includes(it.id);
+                return (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onClick={() => toggleItemInUserList(activeList.id, it.id)}
+                    className={`flex items-center gap-3 border p-2 text-left transition-colors ${
+                      included
+                        ? "border-[#3f7d7e] bg-[#62a5a6]/20"
+                        : "border-[#5c4b3f]/25 bg-[#eae1c9] hover:border-[#bf574f]"
+                    }`}
+                  >
+                    <div className="w-10 shrink-0">
+                      <CinemaPoster item={it} size="sm" showCatalogNo={false} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-display text-sm font-bold text-[#342821]">
+                        {it.title}
+                      </div>
+                      <div className="font-ticket text-[10px] text-[#7d6b5c]">
+                        {it.year} · {it.type === "series" ? "Series" : "Movie"}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 px-2 py-1 font-ticket text-[10px] font-bold uppercase ${
+                        included
+                          ? "bg-[#bf574f] text-[#f6f0df]"
+                          : "bg-[#3f7d7e] text-[#f6f0df]"
+                      }`}
+                    >
+                      {included ? (
+                        <>
+                          <Check className="h-3 w-3" /> In
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-3 w-3" /> Add
+                        </>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+              {pickerItems.length === 0 && (
+                <p className="col-span-full py-6 text-center text-xs text-[#7d6b5c]">
+                  No matching titles.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {listItems.length === 0 ? (
+          <div className="retro-card px-6 py-16 text-center">
+            <p className="font-display text-2xl font-bold text-[#342821]">
+              {isFavorites ? "No favorites yet" : "This list is empty"}
+            </p>
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="ribbon-btn ribbon-btn-teal mt-4"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Titles
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {listItems.map((it) => (
+              <MediaCard
+                key={it.id}
+                item={it}
+                showStatus
+                href={`/title/${it.slug}?from=my-lists`}
+                onRemove={
+                  removeMode
+                    ? () => toggleItemInUserList(activeList.id, it.id)
+                    : undefined
+                }
+                removeLabel={`Remove ${it.title} from ${activeList.name}`}
+              />
+            ))}
+          </div>
+        )}
+
+        {editOpen && !isFavorites && (
+          <div
+            className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4 backdrop-blur-[2px]"
+            onClick={() => setEditOpen(false)}
+          >
+            <form
+              onSubmit={handleSaveEdit}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md space-y-4 border-2 border-[#342821] bg-[#eae1c9] p-6 shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 pb-3">
+                <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">Edit List</h2>
+                <button type="button" onClick={() => setEditOpen(false)}>
+                  <X className="h-5 w-5 text-[#5c4b3f]" />
+                </button>
+              </div>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="List Name *"
+                className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-2 text-sm text-[#342821]"
+              />
+              <input
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                placeholder="Subtitle"
+                className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-2 text-sm text-[#342821]"
+              />
+              <textarea
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Short description..."
+                className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] p-2.5 text-sm text-[#342821]"
+              />
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setEditOpen(false)}
+                  className="px-4 py-2 text-xs font-bold text-[#5c4b3f]"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="ribbon-btn ribbon-btn-red">
+                  Save List
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8 animate-fade-up">
+      <div className="flex flex-col justify-between gap-4 border-b border-dashed border-[#5c4b3f]/45 pb-5 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
+            My Lists
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setName("");
+            setSubtitle("");
+            setDescription("");
+            setCreateOpen(true);
+          }}
+          className="ribbon-btn ribbon-btn-red self-start"
+        >
+          <Plus className="h-3.5 w-3.5" /> New List
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {userLists.map((list) => {
+          const isFavorites = list.id === FAVORITES_LIST_ID || Boolean(list.locked);
+          const allEntries = list.itemIds
+            .map((id) => items.find((i) => i.id === id))
+            .filter((x): x is NonNullable<typeof x> => Boolean(x))
+            .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+          const preview = allEntries.slice(0, 3);
+          const remaining = Math.max(0, allEntries.length - 3);
+
+          const stackStyles = [
+            "left-0 top-0 z-30 w-[62%] shadow-[0_12px_24px_-8px_rgba(42,30,22,0.5)] group-hover:-translate-y-0.5",
+            "left-[19%] top-3.5 z-20 w-[62%] shadow-[0_10px_20px_-8px_rgba(42,30,22,0.42)] group-hover:translate-x-0.5",
+            "left-[38%] top-7 z-10 w-[62%] shadow-[0_8px_16px_-8px_rgba(42,30,22,0.36)] group-hover:translate-x-1",
+          ];
+
+          return (
+            <button
+              key={list.id}
+              type="button"
+              onClick={() => setSelectedListId(list.id)}
+              className="group flex h-full flex-col text-left"
+            >
+              <div
+                className={`ribbon-pill max-w-full self-start text-xs font-bold text-[#f6f0df] ${
+                  isFavorites ? "bg-[#342821]" : "bg-[#bf574f]"
+                }`}
+              >
+                {isFavorites && (
+                  <Heart className="h-3 w-3 shrink-0 fill-[#bf574f] text-[#bf574f]" />
+                )}
+                <span className="truncate">{list.name}</span>
+              </div>
+
+              <div className="retro-card mt-2 flex w-full flex-1 flex-col p-3.5 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-[#bf574f]/65">
+                {/* Cascading 3-card stacked poster deck (latest release on top) */}
+                <div className="relative aspect-[1/1.06] w-full">
+                  {preview.length > 0 ? (
+                    preview.map((it, idx) => {
+                      const imgSrc = resolvePosterUrl(it.posterUrl);
+                      return (
+                        <div
+                          key={it.id}
+                          className={`absolute aspect-[2/3] overflow-hidden border-[4px] border-[#f6f0df] bg-[#342821] transition-transform duration-200 ${stackStyles[idx]}`}
+                        >
+                          {imgSrc ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={imgSrc}
+                              alt={it.title}
+                              className="h-full w-full object-cover object-center"
+                            />
+                          ) : (
+                            <div className="flex h-full items-center justify-center p-2 text-center font-display text-[10px] font-bold text-[#eae1c9]">
+                              {it.title}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center gap-2 bg-[#eae1c9] px-3 text-center">
+                      {isFavorites && (
+                        <Heart className="h-6 w-6 text-[#bf574f]/50" />
+                      )}
+                      <span className="font-ticket text-[11px] text-[#7d6b5c]">
+                        {isFavorites ? "Heart titles to add" : "Empty list"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Meta & Top 3 Titles */}
+                <div className="mt-3 flex flex-1 flex-col border-t border-dashed border-[#5c4b3f]/25 pt-2.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                    <span className="truncate text-[#3f7d7e]">
+                      {isFavorites ? "Auto-synced" : list.subtitle || "Personal List"}
+                    </span>
+                    <span className="shrink-0 font-ticket text-[10px] text-[#7d6b5c]">
+                      {allEntries.length} {allEntries.length === 1 ? "title" : "titles"}
+                    </span>
+                  </div>
+
+                  {preview.length > 0 && (
+                    <ul className="mt-2 space-y-0.5 text-xs text-[#342821]">
+                      {preview.map((it, idx) => (
+                        <li key={it.id} className="flex items-baseline gap-1.5">
+                          <span className="shrink-0 font-ticket text-[9px] text-[#9e8e7e]">
+                            {idx + 1}.
+                          </span>
+                          <span className="truncate font-medium">{it.title}</span>
+                        </li>
+                      ))}
+                      {remaining > 0 && (
+                        <li className="pt-0.5 font-ticket text-[10px] text-[#7d6b5c]">
+                          +{remaining} more
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {createOpen && (
+        <div
+          className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4 backdrop-blur-[2px]"
+          onClick={() => setCreateOpen(false)}
+        >
+          <form
+            onSubmit={handleCreate}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-4 border-2 border-[#342821] bg-[#eae1c9] p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 pb-3">
+              <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">New List</h2>
+              <button type="button" onClick={() => setCreateOpen(false)}>
+                <X className="h-5 w-5 text-[#5c4b3f]" />
+              </button>
+            </div>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="List Name *"
+              className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-2 text-sm text-[#342821]"
+            />
+            <input
+              value={subtitle}
+              onChange={(e) => setSubtitle(e.target.value)}
+              placeholder="Subtitle (optional)"
+              className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-2 text-sm text-[#342821]"
+            />
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Short description (optional)..."
+              className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] p-2.5 text-sm text-[#342821]"
+            />
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="px-4 py-2 text-xs font-bold text-[#5c4b3f]"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="ribbon-btn ribbon-btn-red">
+                Create List
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

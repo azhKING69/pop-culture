@@ -1,0 +1,696 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  Edit3,
+  Heart,
+  Layers,
+  Minus,
+  Plus,
+  RotateCcw,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useArchive } from "@/context/ArchiveContext";
+import { STATUS_META, type WatchStatus } from "@/types/media";
+import { formatDateLong, formatRuntime, getSeriesProgress } from "@/lib/format";
+import { CinemaPoster } from "@/components/CinemaPoster";
+import { StarRating } from "@/components/StarRating";
+import { StatusBadge } from "@/components/StatusBadge";
+import { RetroSelect } from "@/components/RetroSelect";
+import { WhereToWatch } from "@/components/WhereToWatch";
+
+export default function TitleDetailPage() {
+  const params = useParams<{ slug: string }>();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const fromParam = searchParams.get("from");
+  const tabParam = searchParams.get("tab") as WatchStatus | null;
+  const typeParam = searchParams.get("type");
+
+  const isFromWatchlist = fromParam === "watchlist";
+  const watchlistTab: WatchStatus =
+    tabParam && tabParam !== "archive" && STATUS_META[tabParam]
+      ? tabParam
+      : "watchlist";
+
+  const archiveBackHref =
+    typeParam === "movie" || typeParam === "series"
+      ? `/discover?type=${typeParam}`
+      : "/discover";
+
+  const backHref = isFromWatchlist
+    ? `/watchlist?tab=${watchlistTab}`
+    : fromParam === "diary"
+    ? "/diary"
+    : fromParam === "lists"
+    ? "/lists"
+    : fromParam === "my-lists"
+    ? "/my-lists"
+    : fromParam === "home"
+    ? "/"
+    : archiveBackHref;
+
+  const backLabel = isFromWatchlist
+    ? `Back to ${STATUS_META[watchlistTab].label}`
+    : fromParam === "diary"
+    ? "Back to Diary"
+    : fromParam === "lists"
+    ? "Back to Franchises"
+    : fromParam === "my-lists"
+    ? "Back to My Lists"
+    : fromParam === "home"
+    ? "Back to Home"
+    : "Back to Archive";
+  const {
+    getBySlug,
+    items,
+    lists,
+    userLists,
+    diary,
+    setRating,
+    setStatus,
+    toggleFavorite,
+    incrementRewatch,
+    toggleEpisode,
+    markSeasonWatched,
+    addSeason,
+    updateMedia,
+    deleteMedia,
+    toggleItemInList,
+    toggleItemInUserList,
+    addDiaryEntry,
+    notify,
+  } = useArchive();
+
+  const item = getBySlug(params.slug);
+
+  const [reviewDraft, setReviewDraft] = useState<string | null>(null);
+  const [notesDraft, setNotesDraft] = useState<string | null>(null);
+  const [listPickerOpen, setListPickerOpen] = useState(false);
+  const [myListPickerOpen, setMyListPickerOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+
+  const [logDate, setLogDate] = useState(new Date().toISOString().slice(0, 10));
+  const [logFormat, setLogFormat] = useState<"Theater" | "4K Blu-ray" | "35mm" | "Streaming" | "Home">("Home");
+  const [logRewatch, setLogRewatch] = useState(false);
+  const [logNote, setLogNote] = useState("");
+  const [logEpisodeRange, setLogEpisodeRange] = useState("");
+
+  const [editTitle, setEditTitle] = useState("");
+  const [editDirector, setEditDirector] = useState("");
+  const [editYear, setEditYear] = useState("");
+  const [editRuntime, setEditRuntime] = useState("");
+  const [editSynopsis, setEditSynopsis] = useState("");
+  const [editPosterUrl, setEditPosterUrl] = useState("");
+  const [editTags, setEditTags] = useState("");
+
+  const itemDiary = useMemo(() => {
+    if (!item) return [];
+    return diary
+      .filter((d) => d.mediaId === item.id)
+      .sort((a, b) => b.watchedDate.localeCompare(a.watchedDate));
+  }, [diary, item]);
+
+  const related = useMemo(() => {
+    if (!item) return [];
+    return items
+      .filter(
+        (other) =>
+          other.id !== item.id &&
+          other.genres.some((g) => item.genres.includes(g))
+      )
+      .slice(0, 4);
+  }, [items, item]);
+
+  if (!item) {
+    return (
+      <div className="retro-card px-6 py-20 text-center">
+        <h1 className="font-display text-3xl font-bold text-[#342821]">Title Not Found</h1>
+        <Link href="/discover" className="ribbon-btn ribbon-btn-red mt-6">
+          Back to Archive
+        </Link>
+      </div>
+    );
+  }
+
+  const progress = item.type === "series" ? getSeriesProgress(item) : null;
+  const activeReview = reviewDraft ?? item.review;
+  const activeNotes = notesDraft ?? item.personalNotes;
+
+  const openEditModal = () => {
+    setEditTitle(item.title);
+    setEditDirector(item.director);
+    setEditYear(String(item.year));
+    setEditRuntime(String(item.runtimeMinutes));
+    setEditSynopsis(item.synopsis);
+    setEditPosterUrl(item.posterUrl || "");
+    setEditTags(item.tags.join(", "));
+    setEditOpen(true);
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateMedia(item.id, {
+      title: editTitle.trim() || item.title,
+      director: editDirector.trim() || item.director,
+      year: parseInt(editYear, 10) || item.year,
+      runtimeMinutes: parseInt(editRuntime, 10) || item.runtimeMinutes,
+      synopsis: editSynopsis.trim(),
+      posterUrl: editPosterUrl.trim() || undefined,
+      tags: editTags
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean),
+    });
+    setEditOpen(false);
+    notify("Updated", "emerald");
+  };
+
+  const handleLogSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    addDiaryEntry({
+      mediaId: item.id,
+      watchedDate: logDate,
+      rating: item.userRating,
+      rewatch: logRewatch,
+      note: logNote.trim() || `Watched ${item.title}.`,
+      format: logFormat,
+      episodeRange: logEpisodeRange.trim() || undefined,
+    });
+    setLogNote("");
+    setLogEpisodeRange("");
+    setLogRewatch(false);
+    setLogOpen(false);
+  };
+
+  const handleAddSeason = () => {
+    const nextNum = (item.seasons?.length || 0) + 1;
+    addSeason(item.id, {
+      number: nextNum,
+      title: `Season ${nextNum}`,
+      year: item.year + nextNum - 1,
+      episodes: Array.from({ length: 8 }, (_, idx) => ({
+        number: idx + 1,
+        title: `Episode ${idx + 1}`,
+        runtimeMinutes: item.runtimeMinutes || 48,
+        watched: false,
+      })),
+    });
+  };
+
+  const handleDelete = () => {
+    if (isFromWatchlist) {
+      setStatus(item.id, "archive");
+      notify(`Removed "${item.title}" from ${STATUS_META[watchlistTab].label}`, "brass");
+      router.push(backHref);
+      return;
+    }
+    if (window.confirm(`Remove "${item.title}" permanently from your Archive?`)) {
+      deleteMedia(item.id);
+      router.push("/discover");
+    }
+  };
+
+  return (
+    <div className="space-y-8 animate-fade-up">
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
+        >
+          <ArrowLeft className="h-4 w-4" /> {backLabel}
+        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openEditModal}
+            className="inline-flex items-center gap-1.5 border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-1.5 text-xs font-bold text-[#342821] hover:border-[#bf574f]"
+          >
+            <Edit3 className="h-3.5 w-3.5" /> Edit
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            className="inline-flex items-center gap-1.5 border border-[#bf574f] px-3 py-1.5 text-xs font-bold text-[#bf574f] hover:bg-[#bf574f] hover:text-[#f6f0df]"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {isFromWatchlist ? `Remove from ${STATUS_META[watchlistTab].label}` : "Remove"}
+          </button>
+        </div>
+      </div>
+
+      {/* Main Detail Card */}
+      <section className="retro-card grid grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-[260px_1fr]">
+        <div className="space-y-4">
+          <div className="mx-auto max-w-[240px] lg:max-w-none">
+            <CinemaPoster item={item} size="lg" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => toggleFavorite(item.id)}
+              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-bold ${
+                item.favorite
+                  ? "bg-[#bf574f] text-[#f6f0df]"
+                  : "border border-[#5c4b3f]/30 bg-[#eae1c9] text-[#342821]"
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${item.favorite ? "fill-current" : ""}`} />
+              {item.favorite ? "Favorited" : "Favorite"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLogOpen(true)}
+              className="flex items-center justify-center gap-1.5 bg-[#3f7d7e] py-2 text-xs font-bold text-[#f6f0df] hover:bg-[#2e5d5e]"
+            >
+              <BookOpen className="h-3.5 w-3.5" /> Log Watch
+            </button>
+          </div>
+
+          <div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setListPickerOpen((o) => !o);
+                  setMyListPickerOpen(false);
+                }}
+                className="flex w-full items-center justify-center gap-1.5 border border-[#5c4b3f]/30 bg-[#eae1c9] py-2 text-xs font-bold text-[#342821] hover:border-[#bf574f]"
+              >
+                <Layers className="h-3.5 w-3.5" /> Franchise
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMyListPickerOpen((o) => !o);
+                  setListPickerOpen(false);
+                }}
+                className="flex w-full items-center justify-center gap-1.5 border border-[#5c4b3f]/30 bg-[#eae1c9] py-2 text-xs font-bold text-[#342821] hover:border-[#bf574f]"
+              >
+                <Plus className="h-3.5 w-3.5" /> My Lists
+              </button>
+            </div>
+            {listPickerOpen && (
+              <div className="mt-2 space-y-1 border border-[#5c4b3f]/25 bg-[#eae1c9] p-2">
+                {lists.map((l) => {
+                  const included = l.itemIds.includes(item.id);
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => toggleItemInList(l.id, item.id)}
+                      className="flex w-full items-center justify-between px-2 py-1.5 text-left text-xs font-semibold hover:bg-[#f6f0df]"
+                    >
+                      <span>{l.name}</span>
+                      {included && <Check className="h-3.5 w-3.5 text-[#3f7d7e]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {myListPickerOpen && (
+              <div className="mt-2 space-y-1 border border-[#5c4b3f]/25 bg-[#eae1c9] p-2">
+                {userLists.map((l) => {
+                  const included = l.itemIds.includes(item.id);
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => toggleItemInUserList(l.id, item.id)}
+                      className="flex w-full items-center justify-between px-2 py-1.5 text-left text-xs font-semibold hover:bg-[#f6f0df]"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {l.locked && <Heart className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />}
+                        {l.name}
+                      </span>
+                      {included && <Check className="h-3.5 w-3.5 text-[#3f7d7e]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-5">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <StatusBadge status={item.status} />
+              <span className="font-ticket text-xs font-semibold uppercase text-[#5c4b3f]">
+                {item.type === "series" ? "Series" : "Movie"} · {item.year}
+                {item.endYear ? `–${item.endYear}` : ""}
+              </span>
+            </div>
+            <h1 className="mt-2 font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
+              {item.title}
+            </h1>
+            {item.originalTitle && (
+              <p className="mt-1 text-sm font-medium text-[#7d6b5c]">{item.originalTitle}</p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-x-6 gap-y-2 border-y border-dashed border-[#5c4b3f]/35 py-3 text-xs">
+            <div>
+              <span className="block font-ticket text-[9px] uppercase text-[#7d6b5c]">
+                {item.type === "series" ? "Creator" : "Director"}
+              </span>
+              <span className="font-bold text-[#342821]">{item.director}</span>
+            </div>
+            <div>
+              <span className="block font-ticket text-[9px] uppercase text-[#7d6b5c]">
+                {item.type === "series" ? "Avg Episode" : "Runtime"}
+              </span>
+              <span className="font-ticket font-bold text-[#342821]">{formatRuntime(item.runtimeMinutes)}</span>
+            </div>
+            <div>
+              <span className="block font-ticket text-[9px] uppercase text-[#7d6b5c]">Country</span>
+              <span className="font-bold text-[#342821]">{item.country}</span>
+            </div>
+            <div>
+              <span className="block font-ticket text-[9px] uppercase text-[#7d6b5c]">Language</span>
+              <span className="font-bold text-[#342821]">{item.language}</span>
+            </div>
+            <div>
+              <span className="block font-ticket text-[9px] uppercase text-[#7d6b5c]">Ref. Rating</span>
+              <span className="font-ticket font-bold text-[#bf574f]">{item.communityRating.toFixed(1)}/10</span>
+            </div>
+          </div>
+
+          <p className="max-w-3xl text-[15px] leading-relaxed text-[#342821]">{item.synopsis}</p>
+
+          <div className="flex flex-wrap gap-2">
+            {item.genres.map((g) => (
+              <span key={g} className="ribbon-pill bg-[#62a5a6] text-[#f6f0df]">
+                {g}
+              </span>
+            ))}
+          </div>
+
+          {/* Interactive Controls */}
+          <div className="grid grid-cols-1 gap-4 border border-dashed border-[#5c4b3f]/40 bg-[#eae1c9] p-4 sm:grid-cols-2">
+            <div className="space-y-1 sm:col-span-2">
+              <span className="font-ticket text-[10px] font-bold uppercase text-[#5c4b3f]">
+                Your Rating
+              </span>
+              <StarRating value={item.userRating} onChange={(r) => setRating(item.id, r)} size="lg" />
+            </div>
+
+            <div className="space-y-1">
+              <span className="font-ticket text-[10px] font-bold uppercase text-[#5c4b3f]">Status</span>
+              <RetroSelect
+                value={item.status}
+                onChange={(v) => setStatus(item.id, v as WatchStatus)}
+                variant="paper"
+                className="w-full"
+                ariaLabel="Watch status"
+                options={(Object.keys(STATUS_META) as WatchStatus[]).map((s) => ({
+                  value: s,
+                  label: STATUS_META[s].label,
+                }))}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <span className="font-ticket text-[10px] font-bold uppercase text-[#5c4b3f]">Rewatches</span>
+              <div className="flex h-9 items-center justify-between border border-[#5c4b3f]/32 bg-[#f6f0df] px-3">
+                <span className="inline-flex items-center gap-1.5 font-ticket text-sm font-bold text-[#342821]">
+                  <RotateCcw className="h-3.5 w-3.5 text-[#bf574f]" />
+                  {item.rewatchCount}×
+                </span>
+                <div className="flex gap-1">
+                  <button type="button" onClick={() => incrementRewatch(item.id, -1)} className="border border-[#5c4b3f]/30 bg-[#eae1c9] p-1">
+                    <Minus className="h-3 w-3" />
+                  </button>
+                  <button type="button" onClick={() => incrementRewatch(item.id, 1)} className="border border-[#5c4b3f]/30 bg-[#eae1c9] p-1">
+                    <Plus className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {item.cast.length > 0 && (
+            <div>
+              <p className="font-ticket text-[10px] font-bold uppercase text-[#7d6b5c]">Cast</p>
+              <p className="mt-1 text-sm text-[#342821]">{item.cast.join(", ")}</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Where to Watch in India (TMDB / JustWatch) */}
+      <WhereToWatch item={item} />
+
+      {/* Series Episode Checklist */}
+      {item.type === "series" && (
+        <section className="retro-card space-y-5 p-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">
+                Seasons &amp; Episodes
+              </h2>
+              {progress && (
+                <p className="font-ticket text-xs text-[#5c4b3f]">
+                  {progress.watched} of {progress.total} watched ({progress.percent}%)
+                </p>
+              )}
+            </div>
+            <button type="button" onClick={handleAddSeason} className="ribbon-btn ribbon-btn-teal">
+              <Plus className="h-3.5 w-3.5" /> Add Season
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            {(item.seasons || []).map((season) => {
+              const sWatched = season.episodes.filter((e) => e.watched).length;
+              const sPct =
+                season.episodes.length > 0
+                  ? Math.round((sWatched / season.episodes.length) * 100)
+                  : 0;
+              const allDone = sWatched === season.episodes.length && season.episodes.length > 0;
+              return (
+                <div key={season.number} className="border border-dashed border-[#5c4b3f]/35 bg-[#eae1c9] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-display text-lg font-bold text-[#342821]">
+                        {season.title} <span className="font-ticket text-xs text-[#7d6b5c]">({season.year})</span>
+                      </h3>
+                      <p className="font-ticket text-[11px] text-[#5c4b3f]">
+                        {sWatched}/{season.episodes.length} · {sPct}%
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => markSeasonWatched(item.id, season.number, !allDone)}
+                      className="ribbon-pill bg-[#bf574f] text-[#f6f0df]"
+                    >
+                      {allDone ? "Unmark Season" : "Mark All Watched"}
+                    </button>
+                  </div>
+                  <div className="mt-2 h-2 w-full bg-[#ded2b4]">
+                    <div className="h-full bg-[#3f7d7e]" style={{ width: `${sPct}%` }} />
+                  </div>
+                  <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {season.episodes.map((ep) => (
+                      <button
+                        key={ep.number}
+                        type="button"
+                        onClick={() => toggleEpisode(item.id, season.number, ep.number)}
+                        className={`flex items-center gap-3 border px-3 py-2 text-left text-xs font-semibold ${
+                          ep.watched
+                            ? "border-[#3f7d7e] bg-[#3f7d7e] text-[#f6f0df]"
+                            : "border-[#5c4b3f]/20 bg-[#f6f0df] text-[#342821] hover:border-[#bf574f]"
+                        }`}
+                      >
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center border ${
+                            ep.watched ? "border-[#f6f0df] bg-[#f6f0df] text-[#3f7d7e]" : "border-[#5c4b3f]/40"
+                          }`}
+                        >
+                          {ep.watched && <Check className="h-3 w-3 stroke-[3]" />}
+                        </span>
+                        <span className="truncate flex-1">
+                          E{String(ep.number).padStart(2, "0")} · {ep.title}
+                        </span>
+                        <span className="font-ticket text-[10px] opacity-80">{ep.runtimeMinutes}m</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Review & Notes */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="retro-card space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl font-extrabold text-[#bf574f]">Review</h2>
+            <button
+              type="button"
+              onClick={() => {
+                updateMedia(item.id, { review: activeReview });
+                setReviewDraft(null);
+                notify("Review saved", "emerald");
+              }}
+              className="ribbon-pill bg-[#3f7d7e] text-[#f6f0df]"
+            >
+              <Save className="h-3 w-3" /> Save
+            </button>
+          </div>
+          <textarea
+            rows={4}
+            value={activeReview}
+            onChange={(e) => setReviewDraft(e.target.value)}
+            placeholder="Write your review..."
+            className="w-full border border-[#5c4b3f]/30 bg-[#eae1c9] p-3 text-sm text-[#342821] focus:border-[#bf574f] focus:outline-none"
+          />
+        </div>
+
+        <div className="retro-card space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl font-extrabold text-[#bf574f]">Notes</h2>
+            <button
+              type="button"
+              onClick={() => {
+                updateMedia(item.id, { personalNotes: activeNotes });
+                setNotesDraft(null);
+                notify("Notes saved", "emerald");
+              }}
+              className="ribbon-pill bg-[#3f7d7e] text-[#f6f0df]"
+            >
+              <Save className="h-3 w-3" /> Save
+            </button>
+          </div>
+          <textarea
+            rows={4}
+            value={activeNotes}
+            onChange={(e) => setNotesDraft(e.target.value)}
+            placeholder="Personal notes, streaming info, reminders..."
+            className="w-full border border-[#5c4b3f]/30 bg-[#eae1c9] p-3 text-sm text-[#342821] focus:border-[#bf574f] focus:outline-none"
+          />
+        </div>
+      </section>
+
+      {itemDiary.length > 0 && (
+        <section className="retro-card space-y-3 p-5">
+          <h2 className="font-display text-xl font-extrabold text-[#3f7d7e]">Watch History</h2>
+          <div className="space-y-2">
+            {itemDiary.map((d) => (
+              <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#5c4b3f]/25 py-2 text-xs">
+                <div className="flex flex-wrap gap-3">
+                  <span className="font-ticket font-bold text-[#bf574f]">{formatDateLong(d.watchedDate)}</span>
+                  <span className="text-[#5c4b3f]">{d.format}</span>
+                  <span className="text-[#342821]">{d.note}</span>
+                </div>
+                {d.rewatch && <span className="bg-[#342821] px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase text-[#eae1c9]">Rewatch</span>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {related.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">Related Titles</h2>
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+            {related.map((r) => (
+              <Link key={r.id} href={`/title/${r.slug}`} className="group space-y-2">
+                <CinemaPoster item={r} size="md" />
+                <div className="flex items-baseline justify-between">
+                  <span className="truncate font-display text-sm font-bold text-[#342821] group-hover:text-[#bf574f]">
+                    {r.title}
+                  </span>
+                  <span className="font-ticket text-[10px] text-[#7d6b5c]">{r.year}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {logOpen && (
+        <div
+          className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4"
+          onClick={() => setLogOpen(false)}
+        >
+          <form
+            onSubmit={handleLogSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-4 border-2 border-[#342821] bg-[#eae1c9] p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 pb-2">
+              <h3 className="font-display text-2xl font-extrabold text-[#bf574f]">Log Watch</h3>
+              <button type="button" onClick={() => setLogOpen(false)}><X className="h-5 w-5" /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <input type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)} className="border border-[#5c4b3f]/30 bg-[#f6f0df] px-2.5 py-2 font-ticket text-xs" />
+              <select value={logFormat} onChange={(e) => setLogFormat(e.target.value as "Theater" | "4K Blu-ray" | "35mm" | "Streaming" | "Home")} className="border border-[#5c4b3f]/30 bg-[#f6f0df] px-2.5 py-2 text-xs">
+                <option value="Theater">Theater</option>
+                <option value="35mm">35mm</option>
+                <option value="4K Blu-ray">4K Blu-ray</option>
+                <option value="Streaming">Streaming</option>
+                <option value="Home">Home</option>
+              </select>
+            </div>
+            {item.type === "series" && (
+              <input value={logEpisodeRange} onChange={(e) => setLogEpisodeRange(e.target.value)} placeholder="Episodes (optional)" className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-2 text-xs" />
+            )}
+            <label className="flex items-center gap-2 text-xs font-semibold">
+              <input type="checkbox" checked={logRewatch} onChange={(e) => setLogRewatch(e.target.checked)} className="accent-[#bf574f]" />
+              Rewatch
+            </label>
+            <textarea rows={3} value={logNote} onChange={(e) => setLogNote(e.target.value)} placeholder="Notes..." className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] p-2.5 text-sm" />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setLogOpen(false)} className="px-4 py-2 text-xs font-bold">Cancel</button>
+              <button type="submit" className="ribbon-btn ribbon-btn-red">Save</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {editOpen && (
+        <div
+          className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4"
+          onClick={() => setEditOpen(false)}
+        >
+          <form
+            onSubmit={handleSaveEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[88vh] w-full max-w-lg space-y-3 overflow-y-auto border-2 border-[#342821] bg-[#eae1c9] p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 pb-2">
+              <h3 className="font-display text-2xl font-extrabold text-[#bf574f]">Edit Title</h3>
+              <button type="button" onClick={() => setEditOpen(false)}><X className="h-5 w-5" /></button>
+            </div>
+            <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Title" className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-2 text-sm" />
+            <div className="grid grid-cols-3 gap-2">
+              <input type="number" value={editYear} onChange={(e) => setEditYear(e.target.value)} className="border border-[#5c4b3f]/30 bg-[#f6f0df] px-2.5 py-2 font-ticket text-sm" />
+              <input type="number" value={editRuntime} onChange={(e) => setEditRuntime(e.target.value)} className="border border-[#5c4b3f]/30 bg-[#f6f0df] px-2.5 py-2 font-ticket text-sm" />
+              <input value={editDirector} onChange={(e) => setEditDirector(e.target.value)} className="border border-[#5c4b3f]/30 bg-[#f6f0df] px-2.5 py-2 text-sm" />
+            </div>
+            <input value={editPosterUrl} onChange={(e) => setEditPosterUrl(e.target.value)} placeholder="Poster Image URL (optional)" className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-2 text-sm" />
+            <textarea rows={3} value={editSynopsis} onChange={(e) => setEditSynopsis(e.target.value)} className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] p-2.5 text-sm" />
+            <input value={editTags} onChange={(e) => setEditTags(e.target.value)} placeholder="Tags (comma separated)" className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-2 text-sm" />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditOpen(false)} className="px-4 py-2 text-xs font-bold">Cancel</button>
+              <button type="submit" className="ribbon-btn ribbon-btn-red">Save</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,333 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-cream: #eae1c9;
+  --color-paper: #f6f0df;
+  --color-cream-dark: #ded2b4;
+  --color-terracotta: #bf574f;
+  --color-terracotta-dark: #a0443d;
+  --color-terracotta-soft: #d47068;
+  --color-teal-retro: #62a5a6;
+  --color-teal-dark: #458283;
+  --color-teal-deep: #2e5d5e;
+  --color-ink: #342821;
+  --color-ink-soft: #5c4b3f;
+  --color-ink-muted: #7d6b5c;
+
+  --font-brand: var(--font-unbounded), sans-serif;
+  --font-display: var(--font-bricolage), var(--font-dm-sans), sans-serif;
+  --font-sans: var(--font-dm-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-ibm-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --cream: #eae1c9;
+  --paper: #f6f0df;
+  --cream-dark: #dcd0b2;
+  --terracotta: #bf574f;
+  --terracotta-dark: #9c423b;
+  --teal-retro: #62a5a6;
+  --teal-dark: #458283;
+  --ink: #342821;
+  --ink-soft: #5a493d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-dm-sans), system-ui, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle vintage paper grain across the whole site */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='1'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+
+.font-brand {
+  font-family: var(--font-unbounded), sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-bricolage), var(--font-dm-sans), sans-serif;
+}
+
+.font-ticket {
+  font-family: var(--font-ibm-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature retro color-blocked bands */
+.band-cream {
+  background-color: #eae1c9;
+  color: #342821;
+}
+
+.band-red {
+  background-color: #bf574f;
+  color: #f6f0df;
+}
+
+.band-teal {
+  background-color: #62a5a6;
+  color: #203536;
+}
+
+/* Sawtooth zigzag transition directly underneath cream navbar into terracotta hero */
+.zigzag-edge-red {
+  height: 14px;
+  width: 100%;
+  background-color: #bf574f;
+  background-image:
+    linear-gradient(135deg, #eae1c9 50%, transparent 50%),
+    linear-gradient(225deg, #eae1c9 50%, transparent 50%);
+  background-size: 28px 14px;
+  background-repeat: repeat-x;
+}
+
+/* Classic dashed editorial header rule */
+.retro-rule-line {
+  height: 0;
+  border-top: 1px dashed rgba(52, 40, 33, 0.45);
+  flex: 1;
+}
+
+.retro-rule-line-light {
+  height: 0;
+  border-top: 1px dashed rgba(246, 240, 223, 0.6);
+  flex: 1;
+}
+
+/* Thick white-cream Polaroid / print frame */
+.polaroid-frame {
+  background-color: #f6f0df;
+  border: 7px solid #f6f0df;
+  box-shadow: 0 10px 24px -12px rgba(42, 30, 22, 0.36);
+}
+
+.polaroid-frame-lg {
+  background-color: #f6f0df;
+  border: 10px solid #f6f0df;
+  box-shadow: 0 14px 30px -12px rgba(42, 30, 22, 0.42);
+}
+
+/* Vintage swallowtail V-notched ribbon button — optically centered text */
+.ribbon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 2.5rem;
+  padding: 0 calc(1.3rem + 14px) 0 1.3rem;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%);
+  font-weight: 700;
+  font-size: 0.8125rem;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  transition: transform 0.16s ease, filter 0.16s ease;
+  cursor: pointer;
+}
+
+.ribbon-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.ribbon-btn-cream {
+  background-color: #eae1c9;
+  color: #bf574f;
+}
+
+.ribbon-btn-red {
+  background-color: #bf574f;
+  color: #f6f0df;
+}
+
+.ribbon-btn-teal {
+  background-color: #3f7d7e;
+  color: #f6f0df;
+}
+
+.ribbon-btn-ink {
+  background-color: #342821;
+  color: #f6f0df;
+}
+
+/* Small swallowtail ribbon filter pill — exact 36px height to align flush with inputs/selects */
+.ribbon-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 2.25rem;
+  padding: 0 calc(0.95rem + 10px) 0 0.95rem;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  cursor: pointer;
+}
+
+.ribbon-pill:hover {
+  transform: translateY(-1px);
+}
+
+/* Vertical hanging bookmark ribbon pinned to top-right of card */
+.bookmark-flag {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  width: 2.15rem;
+  padding: 0.55rem 0 1.2rem;
+  background-color: #3f7d7e;
+  color: #f6f0df;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 10px), 0 100%);
+  transition: padding-top 0.16s ease, background-color 0.16s ease;
+  cursor: pointer;
+}
+
+.bookmark-flag:hover {
+  background-color: #2e5d5e;
+  padding-top: 0.8rem;
+}
+
+/* Clean custom retro <select> — consistent height, crisp SVG chevron, zero cramped edges */
+.retro-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: #eae1c9;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235c4b3f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 13px 13px;
+  border: 1px solid rgba(92, 75, 63, 0.32);
+  color: #342821;
+  font-size: 0.75rem;
+  font-weight: 600;
+  height: 2.25rem;
+  line-height: 1;
+  padding: 0 2.25rem 0 0.85rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  cursor: pointer;
+}
+
+.retro-select:hover {
+  border-color: rgba(191, 87, 79, 0.65);
+}
+
+.retro-select:focus {
+  border-color: #bf574f;
+  outline: none;
+}
+
+.retro-select-paper {
+  background-color: #f6f0df;
+}
+
+/* Clean warm retro card surface for inner pages */
+.retro-card {
+  background-color: #f6f0df;
+  border: 1px solid rgba(52, 40, 33, 0.16);
+  box-shadow: 0 6px 18px -12px rgba(42, 30, 22, 0.3);
+}
+
+/* Paper masking tape strip accent for hero Polaroid collage */
+.tape-strip {
+  position: absolute;
+  width: 58px;
+  height: 18px;
+  background: rgba(234, 225, 201, 0.72);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  pointer-events: none;
+}
+
+/* Hide visible scrollbars cleanly across all browsers while preserving scroll */
+html,
+body,
+* {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+::selection {
+  background: #bf574f;
+  color: #f6f0df;
+}
+
+@keyframes retroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-fade-up {
+  animation: retroFadeUp 0.35s ease-out backwards;
+}
+
+/* Seamless 35mm vintage celluloid filmstrip marquee */
+@keyframes filmstripScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.filmstrip-track {
+  display: flex;
+  width: max-content;
+  animation: filmstripScroll 85s linear infinite;
+}
+
+.filmstrip-wrapper:hover .filmstrip-track {
+  animation-play-state: paused;
+}
+
+.filmstrip-sprockets {
+  height: 16px;
+  background-color: #241b16;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0px,
+    transparent 15px,
+    #eae1c9 15px,
+    #eae1c9 30px,
+    transparent 30px,
+    transparent 45px
+  );
+  background-size: 45px 8px;
+  background-position: 0 center;
+  background-repeat: repeat-x;
+}

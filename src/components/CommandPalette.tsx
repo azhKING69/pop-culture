@@ -1,0 +1,191 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Plus, Search, Star, X } from "lucide-react";
+import { useArchive } from "@/context/ArchiveContext";
+
+const QUICK_ROUTES = [
+  { href: "/", label: "Home" },
+  { href: "/discover", label: "Archive" },
+  { href: "/lists", label: "Franchises" },
+  { href: "/diary", label: "Diary" },
+  { href: "/my-lists", label: "My Lists" },
+  { href: "/watchlist", label: "Watchlist" },
+  { href: "/settings", label: "Settings & Import" },
+];
+
+export function CommandPalette() {
+  const router = useRouter();
+  const { commandOpen, setCommandOpen, setAddModalOpen, items, lists } = useArchive();
+  const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (commandOpen) {
+      setQuery("");
+      window.setTimeout(() => inputRef.current?.focus(), 40);
+    }
+  }, [commandOpen]);
+
+  useEffect(() => {
+    if (!commandOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCommandOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [commandOpen, setCommandOpen]);
+
+  const matchedItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items.slice(0, 6);
+    return items
+      .filter((it) =>
+        [
+          it.title,
+          it.originalTitle || "",
+          it.director,
+          it.year.toString(),
+          ...it.genres,
+          ...it.tags,
+          ...it.cast,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(q)
+      )
+      .slice(0, 8);
+  }, [items, query]);
+
+  const matchedLists = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return lists.filter((l) =>
+      `${l.name} ${l.subtitle} ${l.description}`.toLowerCase().includes(q)
+    );
+  }, [lists, query]);
+
+  if (!commandOpen) return null;
+
+  const go = (href: string) => {
+    setCommandOpen(false);
+    router.push(href);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-[#342821]/55 px-4 pt-[12vh] backdrop-blur-[2px]"
+      onClick={() => setCommandOpen(false)}
+    >
+      <div
+        className="w-full max-w-xl overflow-hidden border-2 border-[#342821] bg-[#f6f0df] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-3 border-b border-dashed border-[#5c4b3f]/45 bg-[#eae1c9] px-4 py-3">
+          <Search className="h-4 w-4 shrink-0 text-[#bf574f]" />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search movies, series, directors, genres, years..."
+            className="w-full bg-transparent text-sm text-[#342821] placeholder-[#7d6b5c] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => setCommandOpen(false)}
+            className="p-1 text-[#5c4b3f] hover:text-[#bf574f]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="max-h-[60vh] overflow-y-auto p-3">
+          <button
+            type="button"
+            onClick={() => {
+              setCommandOpen(false);
+              setAddModalOpen(true);
+            }}
+            className="mb-3 flex w-full items-center justify-between bg-[#bf574f] px-3 py-2 text-left text-xs font-bold text-[#f6f0df] hover:bg-[#9c423b]"
+          >
+            <span className="flex items-center gap-2">
+              <Plus className="h-3.5 w-3.5" />
+              Add new movie or series
+            </span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+
+          {matchedItems.length > 0 && (
+            <div className="mb-3">
+              <div className="px-2 py-1 font-ticket text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d6b5c]">
+                {query ? "Matching Titles" : "Recent Archive"}
+              </div>
+              {matchedItems.map((it) => (
+                <button
+                  key={it.id}
+                  type="button"
+                  onClick={() => go(`/title/${it.slug}`)}
+                  className="flex w-full items-center justify-between gap-3 px-2 py-2 text-left hover:bg-[#eae1c9]"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-baseline gap-2">
+                      <span className="truncate font-display text-sm font-bold text-[#342821]">
+                        {it.title}
+                      </span>
+                      <span className="font-ticket text-[10px] text-[#7d6b5c]">
+                        {it.year} · {it.type === "series" ? "Series" : "Movie"}
+                      </span>
+                    </div>
+                    <p className="truncate text-xs text-[#5c4b3f]">{it.director}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1 font-ticket text-xs font-bold text-[#bf574f]">
+                    <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
+                    {it.userRating ?? it.communityRating}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {matchedLists.length > 0 && (
+            <div className="mb-3">
+              <div className="px-2 py-1 font-ticket text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d6b5c]">
+                Franchises
+              </div>
+              {matchedLists.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => go("/lists")}
+                  className="flex w-full items-center justify-between px-2 py-2 text-left hover:bg-[#eae1c9]"
+                >
+                  <span className="font-display text-sm font-bold text-[#342821]">{l.name}</span>
+                  <span className="font-ticket text-[10px] text-[#7d6b5c]">{l.itemIds.length}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div>
+            <div className="px-2 py-1 font-ticket text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d6b5c]">
+              Pages
+            </div>
+            <div className="flex flex-wrap gap-1.5 px-1 pt-1">
+              {QUICK_ROUTES.map(({ href, label }) => (
+                <button
+                  key={href}
+                  type="button"
+                  onClick={() => go(href)}
+                  className="ribbon-pill bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

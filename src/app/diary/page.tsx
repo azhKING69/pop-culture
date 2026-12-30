@@ -1,0 +1,428 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Plus, RotateCcw, Search, Star, Trash2, X } from "lucide-react";
+import { useArchive } from "@/context/ArchiveContext";
+import { formatMonthHeading } from "@/lib/format";
+import { resolvePosterUrl } from "@/lib/poster-url";
+import { CinemaPoster } from "@/components/CinemaPoster";
+import { StarRating } from "@/components/StarRating";
+import { RetroSelect } from "@/components/RetroSelect";
+
+export default function DiaryPage() {
+  const router = useRouter();
+  const { items, diary, addDiaryEntry, deleteDiaryEntry } = useArchive();
+  const [composerOpen, setComposerOpen] = useState(false);
+
+  const [selectedMediaId, setSelectedMediaId] = useState("");
+  const [titleQuery, setTitleQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [watchedDate, setWatchedDate] = useState(new Date().toISOString().slice(0, 10));
+  const [rating, setRating] = useState<number | null>(null);
+  const [rewatch, setRewatch] = useState(false);
+  const [format, setFormat] = useState<"Theater" | "4K Blu-ray" | "35mm" | "Streaming" | "Home">("Home");
+  const [episodeRange, setEpisodeRange] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (!composerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        setComposerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [composerOpen]);
+
+  useEffect(() => {
+    if (!composerOpen) return;
+    if (!selectedMediaId) {
+      window.setTimeout(() => searchInputRef.current?.focus(), 40);
+    }
+  }, [composerOpen, selectedMediaId]);
+
+  const selectedItem = useMemo(
+    () => items.find((it) => it.id === selectedMediaId) || null,
+    [items, selectedMediaId]
+  );
+
+  const matchingTitles = useMemo(() => {
+    const q = titleQuery.trim().toLowerCase();
+    return items.filter((it) => {
+      if (!q) return true;
+      return `${it.title} ${it.year} ${it.director} ${it.genres.join(" ")}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [items, titleQuery]);
+
+  const grouped = useMemo(() => {
+    const sorted = [...diary].sort((a, b) => b.watchedDate.localeCompare(a.watchedDate));
+    const map = new Map<string, typeof sorted>();
+    for (const entry of sorted) {
+      const key = entry.watchedDate.slice(0, 7);
+      const list = map.get(key) || [];
+      list.push(entry);
+      map.set(key, list);
+    }
+    return Array.from(map.entries());
+  }, [diary]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMediaId) return;
+    addDiaryEntry({
+      mediaId: selectedMediaId,
+      watchedDate,
+      rating,
+      rewatch,
+      format,
+      episodeRange: episodeRange.trim() || undefined,
+      note: note.trim() || "Watched.",
+    });
+    setSelectedMediaId("");
+    setTitleQuery("");
+    setNote("");
+    setEpisodeRange("");
+    setRewatch(false);
+    setRating(null);
+    setComposerOpen(false);
+  };
+
+  return (
+    <div className="space-y-8 animate-fade-up">
+      <div className="flex flex-col justify-between gap-4 border-b border-dashed border-[#5c4b3f]/45 pb-5 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
+            Diary
+          </h1>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedMediaId("");
+            setTitleQuery("");
+            setComposerOpen(true);
+          }}
+          className="ribbon-btn ribbon-btn-red self-start"
+        >
+          <Plus className="h-3.5 w-3.5" /> Log Watch
+        </button>
+      </div>
+
+      {grouped.length === 0 ? (
+        <div className="retro-card px-6 py-16 text-center">
+          <p className="font-display text-2xl font-bold text-[#342821]">No diary entries yet</p>
+        </div>
+      ) : (
+        <div className="space-y-10">
+          {grouped.map(([monthKey, entries]) => (
+            <section key={monthKey} className="space-y-4">
+              <div className="flex items-center gap-4">
+                <h2 className="font-display text-2xl font-extrabold text-[#3f7d7e]">
+                  {formatMonthHeading(monthKey)}
+                </h2>
+                <div className="retro-rule-line" />
+                <span className="font-ticket text-xs font-semibold text-[#5c4b3f]">
+                  {entries.length}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {entries.map((entry) => {
+                  const item = items.find((i) => i.id === entry.mediaId);
+                  if (!item) return null;
+                  const dt = new Date(`${entry.watchedDate}T12:00:00`);
+                  return (
+                    <div
+                      key={entry.id}
+                      onClick={() => router.push(`/title/${item.slug}?from=diary`)}
+                      className="retro-card group flex cursor-pointer flex-col gap-4 p-4 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center"
+                    >
+                      <div className="flex items-center gap-2 bg-[#bf574f] px-3 py-2 text-[#f6f0df] sm:w-20 sm:shrink-0 sm:flex-col sm:gap-0 sm:text-center">
+                        <span className="font-ticket text-[10px] uppercase">
+                          {dt.toLocaleDateString("en-US", { month: "short" })}
+                        </span>
+                        <span className="font-display text-2xl font-extrabold leading-none">
+                          {String(dt.getDate()).padStart(2, "0")}
+                        </span>
+                      </div>
+
+                      <Link
+                        href={`/title/${item.slug}?from=diary`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-12 shrink-0"
+                      >
+                        <CinemaPoster item={item} size="sm" showCatalogNo={false} />
+                      </Link>
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/title/${item.slug}?from=diary`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-display text-xl font-extrabold text-[#342821] hover:text-[#bf574f]"
+                          >
+                            {item.title}
+                          </Link>
+                          <span className="font-ticket text-xs text-[#7d6b5c]">{item.year}</span>
+                          {entry.episodeRange && (
+                            <span className="bg-[#62a5a6] px-1.5 py-0.5 font-ticket text-[10px] font-bold text-[#f6f0df]">
+                              {entry.episodeRange}
+                            </span>
+                          )}
+                          {entry.rewatch && (
+                            <span className="inline-flex items-center gap-1 bg-[#342821] px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase text-[#eae1c9]">
+                              <RotateCcw className="h-2.5 w-2.5" /> Rewatch
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm text-[#5c4b3f]">{entry.note}</p>
+                        <p className="font-ticket text-[10px] text-[#7d6b5c]">
+                          {entry.format || "Watch"} · {item.director}
+                        </p>
+                      </div>
+
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex shrink-0 items-center gap-3"
+                      >
+                        {entry.rating !== null && (
+                          <span className="inline-flex items-center gap-1 bg-[#eae1c9] px-2.5 py-1 font-ticket text-xs font-bold text-[#bf574f]">
+                            <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
+                            {entry.rating}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => deleteDiaryEntry(entry.id)}
+                          aria-label="Delete entry"
+                          className="p-1 text-[#9e8e7e] hover:text-[#bf574f]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {composerOpen && (
+        <div
+          className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4 backdrop-blur-[2px]"
+          onClick={() => setComposerOpen(false)}
+        >
+          <form
+            onSubmit={handleSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden border-2 border-[#342821] bg-[#eae1c9] shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/45 bg-[#bf574f] px-6 py-4 text-[#f6f0df]">
+              <h2 className="font-display text-2xl font-extrabold">Log a Watch</h2>
+              <button
+                type="button"
+                onClick={() => setComposerOpen(false)}
+                className="p-1 text-[#f6f0df] hover:text-[#342821]"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 overflow-y-auto p-5">
+              {/* Search-style Title Picker */}
+              <div className="space-y-2">
+                <span className="font-ticket text-[10px] font-bold uppercase text-[#5c4b3f]">
+                  Title
+                </span>
+                {selectedItem ? (
+                  <div className="flex items-center gap-3 border border-[#3f7d7e]/50 bg-[#f6f0df] p-2">
+                    <div className="h-14 w-10 shrink-0 overflow-hidden bg-[#342821]">
+                      {selectedItem.posterUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={resolvePosterUrl(selectedItem.posterUrl)}
+                          alt={selectedItem.title}
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-display text-sm font-bold text-[#342821]">
+                        {selectedItem.title}
+                      </div>
+                      <div className="font-ticket text-[10px] uppercase text-[#7d6b5c]">
+                        {selectedItem.type} · {selectedItem.year}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMediaId("");
+                        setTitleQuery("");
+                      }}
+                      className="px-2.5 py-1 text-[11px] font-bold text-[#bf574f] hover:underline"
+                    >
+                      Change
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
+                      <input
+                        ref={searchInputRef}
+                        value={titleQuery}
+                        onChange={(e) => setTitleQuery(e.target.value)}
+                        placeholder="Search your archive..."
+                        className="h-10 w-full border border-[#5c4b3f]/35 bg-[#f6f0df] pl-9 pr-8 text-sm text-[#342821] placeholder-[#7d6b5c] focus:border-[#3f7d7e] focus:outline-none"
+                      />
+                      {titleQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setTitleQuery("")}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7d6b5c] hover:text-[#bf574f]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-[210px] space-y-1.5 overflow-y-auto pr-0.5">
+                      {matchingTitles.length === 0 ? (
+                        <p className="py-5 text-center text-xs text-[#7d6b5c]">
+                          No matching titles in your archive.
+                        </p>
+                      ) : (
+                        matchingTitles.map((it) => {
+                          const thumb = resolvePosterUrl(it.posterUrl);
+                          return (
+                            <div
+                              key={it.id}
+                              onClick={() => setSelectedMediaId(it.id)}
+                              className="flex cursor-pointer items-center gap-3 border border-[#5c4b3f]/20 bg-[#f6f0df] p-2 transition-colors hover:border-[#3f7d7e]"
+                            >
+                              <div className="h-12 w-8 shrink-0 overflow-hidden bg-[#342821]">
+                                {thumb && (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={thumb}
+                                    alt={it.title}
+                                    className="h-full w-full object-cover"
+                                  />
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate font-display text-sm font-bold text-[#342821]">
+                                  {it.title}
+                                </div>
+                                <div className="font-ticket text-[10px] uppercase text-[#7d6b5c]">
+                                  {it.type} · {it.year}
+                                </div>
+                              </div>
+                              <span className="ribbon-pill shrink-0 bg-[#3f7d7e] text-[#f6f0df]">
+                                Select
+                              </span>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 items-end gap-3">
+                <label className="block space-y-1">
+                  <span className="block font-ticket text-[10px] font-bold uppercase text-[#5c4b3f]">Date</span>
+                  <input
+                    type="date"
+                    value={watchedDate}
+                    onChange={(e) => setWatchedDate(e.target.value)}
+                    className="h-9 w-full border border-[#5c4b3f]/32 bg-[#f6f0df] px-2.5 font-ticket text-xs text-[#342821]"
+                  />
+                </label>
+                <div className="space-y-1">
+                  <span className="block font-ticket text-[10px] font-bold uppercase text-[#5c4b3f]">Format</span>
+                  <RetroSelect
+                    value={format}
+                    onChange={(v) =>
+                      setFormat(v as "Theater" | "4K Blu-ray" | "35mm" | "Streaming" | "Home")
+                    }
+                    variant="paper"
+                    className="w-full"
+                    ariaLabel="Watch format"
+                    options={[
+                      { value: "Theater", label: "Theater" },
+                      { value: "35mm", label: "35mm" },
+                      { value: "4K Blu-ray", label: "4K Blu-ray" },
+                      { value: "Streaming", label: "Streaming" },
+                      { value: "Home", label: "Home" },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <span className="font-ticket text-[10px] font-bold uppercase text-[#5c4b3f]">Rating</span>
+                <StarRating value={rating} onChange={setRating} />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 text-xs font-semibold text-[#342821]">
+                  <input
+                    type="checkbox"
+                    checked={rewatch}
+                    onChange={(e) => setRewatch(e.target.checked)}
+                    className="accent-[#bf574f]"
+                  />
+                  Rewatch
+                </label>
+                <input
+                  value={episodeRange}
+                  onChange={(e) => setEpisodeRange(e.target.value)}
+                  placeholder="Episodes (optional)"
+                  className="flex-1 border border-[#5c4b3f]/30 bg-[#f6f0df] px-2.5 py-1.5 text-xs text-[#342821]"
+                />
+              </div>
+
+              <textarea
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Your note..."
+                className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] p-2.5 text-sm text-[#342821]"
+              />
+
+              <div className="flex justify-end gap-3 border-t border-dashed border-[#5c4b3f]/40 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setComposerOpen(false)}
+                  className="px-4 py-2 text-xs font-bold text-[#5c4b3f]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!selectedMediaId}
+                  className="ribbon-btn ribbon-btn-red disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Save Entry
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

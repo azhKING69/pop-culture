@@ -1,0 +1,629 @@
+"use client";
+
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Check, CheckCircle2, Loader2, Play, Plus, Search, Sparkles, Star, Trash2, X } from "lucide-react";
+import { useArchive } from "@/context/ArchiveContext";
+import { STATUS_META, type MediaType, type WatchStatus } from "@/types/media";
+import { formatRuntime, getSeriesProgress } from "@/lib/format";
+import { resolvePosterUrl } from "@/lib/poster-url";
+import { CinemaPoster } from "@/components/CinemaPoster";
+import { RetroSelect } from "@/components/RetroSelect";
+
+const TABS: WatchStatus[] = ["watchlist", "watching", "completed", "on_hold", "dropped"];
+
+interface TmdbHit {
+  tmdbId: number;
+  title: string;
+  year: string;
+  type: MediaType;
+  poster: string | null;
+}
+
+function WatchlistContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { items, setStatus, toggleEpisode, addMedia, notify } = useArchive();
+  const tabParam = searchParams.get("tab") as WatchStatus | null;
+  const initialTab: WatchStatus =
+    tabParam && TABS.includes(tabParam) ? tabParam : "watchlist";
+  const [activeTab, setActiveTab] = useState<WatchStatus>(initialTab);
+  const [typeFilter, setTypeFilter] = useState<"all" | MediaType>("all");
+
+  useEffect(() => {
+    if (tabParam && TABS.includes(tabParam) && tabParam !== activeTab) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Watchlist-specific Add Modal (default: From Archive, slider toggle -> Search TMDB)
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [useTmdb, setUseTmdb] = useState(false);
+  const [query, setQuery] = useState("");
+  const [tmdbHits, setTmdbHits] = useState<TmdbHit[]>([]);
+  const [searchingTmdb, setSearchingTmdb] = useState(false);
+  const [addingTmdbId, setAddingTmdbId] = useState<number | null>(null);
+  const [hasSearchedTmdb, setHasSearchedTmdb] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    setUseTmdb(false);
+    setQuery("");
+    setTmdbHits([]);
+    setHasSearchedTmdb(false);
+    window.setTimeout(() => inputRef.current?.focus(), 40);
+  }, [pickerOpen]);
+
+  // Close picker on Esc
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        setPickerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [pickerOpen]);
+
+  // Debounced TMDB search only when slider is toggled ON
+  useEffect(() => {
+    if (!pickerOpen || !useTmdb) {
+      setTmdbHits([]);
+      setSearchingTmdb(false);
+      setHasSearchedTmdb(false);
+      return;
+    }
+    const q = query.trim();
+    if (q.length < 2) {
+      setTmdbHits([]);
+      setSearchingTmdb(false);
+      setHasSearchedTmdb(false);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      setSearchingTmdb(true);
+      try {
+        const res = await fetch(`/api/tmdb/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        setTmdbHits(Array.isArray(data.results) ? data.results.slice(0, 8) : []);
+        setHasSearchedTmdb(true);
+      } catch {
+        setTmdbHits([]);
+        setHasSearchedTmdb(true);
+      } finally {
+        setSearchingTmdb(false);
+      }
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [pickerOpen, useTmdb, query]);
+
+  const counts = useMemo(() => {
+    const map: Record<WatchStatus, number> = {
+      archive: 0,
+      watchlist: 0,
+      watching: 0,
+      completed: 0,
+      on_hold: 0,
+      dropped: 0,
+    };
+    items.forEach((it) => {
+      map[it.status] += 1;
+    });
+    return map;
+  }, [items]);
+
+  const typeCountsInTab = useMemo(() => {
+    let movie = 0;
+    let series = 0;
+    items.forEach((it) => {
+      if (it.status !== activeTab) return;
+      if (it.type === "movie") movie += 1;
+      else series += 1;
+    });
+    return { movie, series };
+  }, [items, activeTab]);
+
+  const tabItems = useMemo(() => {
+    return items
+      .filter(
+        (it) =>
+          it.status === activeTab && (typeFilter === "all" || it.type === typeFilter)
+      )
+      .sort((a, b) => {
+        if (a.type !== b.type) return a.type === "series" ? -1 : 1;
+        return (b.userRating ?? b.communityRating) - (a.userRating ?? a.communityRating);
+      });
+  }, [items, activeTab, typeFilter]);
+
+  const archiveCandidates = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items.filter((it) => {
+      if (it.status === activeTab) return false;
+      if (!q) return true;
+      return `${it.title} ${it.year} ${it.director} ${it.genres.join(" ")}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [items, activeTab, query]);
+
+  const handleAddFromArchive = (id: string, title: string, type: MediaType) => {
+    setStatus(id, activeTab);
+    if (typeFilter !== "all") setTypeFilter(type);
+    notify(`Added "${title}" to ${STATUS_META[activeTab].label}`, "emerald");
+  };
+
+  const handleAddFromTmdb = async (hit: TmdbHit) => {
+    setAddingTmdbId(hit.tmdbId);
+    try {
+      const res = await fetch(
+        `/api/tmdb/details?id=${encodeURIComponent(String(hit.tmdbId))}&type=${hit.type}`
+      );
+      const data = await res.json();
+      if (!res.ok || !data.details) {
+        notify("Could not load details from TMDB", "crimson");
+        return;
+      }
+      const d = data.details;
+      addMedia({
+        title: d.title,
+        originalTitle: d.originalTitle,
+        type: d.type,
+        year: d.year,
+        endYear: d.endYear,
+        runtimeMinutes: d.runtimeMinutes,
+        genres: d.genres,
+        director: d.director,
+        cast: d.cast,
+        country: d.country,
+        language: d.language,
+        tagline: d.tagline,
+        synopsis: d.synopsis,
+        posterUrl: d.posterUrl,
+        backdropUrl: d.backdropUrl,
+        communityRating: d.communityRating,
+        externalId: d.externalId,
+        sourceProvider: "tmdb",
+        seasons: d.seasons,
+        status: activeTab,
+      });
+      if (typeFilter !== "all") setTypeFilter(d.type);
+      setPickerOpen(false);
+    } catch {
+      notify("Network error adding from TMDB", "crimson");
+    } finally {
+      setAddingTmdbId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6 animate-fade-up">
+      <div className="flex flex-col justify-between gap-4 border-b border-dashed border-[#5c4b3f]/45 pb-5 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
+            Watchlist
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          className="ribbon-btn ribbon-btn-red self-start"
+        >
+          <Plus className="h-3.5 w-3.5" /> Add to {STATUS_META[activeTab].label}
+        </button>
+      </div>
+
+      {/* Ribbon Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {TABS.map((status) => {
+            const active = activeTab === status;
+            return (
+              <button
+                key={status}
+                type="button"
+                onClick={() => {
+                  setActiveTab(status);
+                  router.replace(`/watchlist?tab=${status}`, { scroll: false });
+                }}
+                className={`ribbon-pill ${
+                  active
+                    ? "bg-[#342821] text-[#f6f0df]"
+                    : "bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
+                }`}
+              >
+                {STATUS_META[status].label} ({counts[status]})
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex gap-2">
+          {(["all", "movie", "series"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTypeFilter(t)}
+              className={`ribbon-pill ${
+                typeFilter === t
+                  ? "bg-[#342821] text-[#f6f0df]"
+                  : "bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
+              }`}
+            >
+              {t === "all"
+                ? `All (${typeCountsInTab.movie + typeCountsInTab.series})`
+                : t === "movie"
+                ? `Movies (${typeCountsInTab.movie})`
+                : `Series (${typeCountsInTab.series})`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tabItems.length === 0 ? (
+        <div className="retro-card px-6 py-16 text-center">
+          <p className="font-display text-2xl font-bold text-[#342821]">
+            {typeFilter === "all"
+              ? `Nothing in ${STATUS_META[activeTab].label}`
+              : `No ${typeFilter === "movie" ? "movies" : "series"} in ${STATUS_META[activeTab].label}`}
+          </p>
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="ribbon-btn ribbon-btn-teal mt-4"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add from Archive
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {tabItems.map((item) => {
+            const progress = item.type === "series" ? getSeriesProgress(item) : null;
+            const hasBookmark = Boolean(progress?.nextEpisode && activeTab === "watching");
+            return (
+              <div
+                key={item.id}
+                onClick={() => router.push(`/title/${item.slug}?from=watchlist&tab=${activeTab}`)}
+                className={`retro-card relative flex cursor-pointer flex-col gap-4 p-4 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center ${
+                  hasBookmark ? "pr-14 sm:pr-[68px]" : ""
+                }`}
+              >
+                {hasBookmark && progress?.nextEpisode && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute -top-px right-4 z-10 drop-shadow-[0_4px_6px_rgba(42,30,22,0.22)]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toggleEpisode(
+                          item.id,
+                          progress.nextEpisode!.season,
+                          progress.nextEpisode!.episode
+                        )
+                      }
+                      title={`Mark S${progress.nextEpisode.season}E${progress.nextEpisode.episode} watched`}
+                      aria-label={`Mark S${progress.nextEpisode.season}E${progress.nextEpisode.episode} of ${item.title} watched`}
+                      className="bookmark-flag"
+                    >
+                      <Check className="h-3 w-3 shrink-0" />
+                      <span
+                        className="font-ticket text-[10px] font-bold uppercase leading-none tracking-[0.14em]"
+                        style={{ writingMode: "vertical-rl", textOrientation: "upright" }}
+                      >
+                        S{progress.nextEpisode.season}E{progress.nextEpisode.episode}
+                      </span>
+                    </button>
+                  </div>
+                )}
+                <Link
+                  href={`/title/${item.slug}?from=watchlist&tab=${activeTab}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-[74px] shrink-0"
+                >
+                  <CinemaPoster item={item} size="sm" showCatalogNo={false} />
+                </Link>
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/title/${item.slug}?from=watchlist&tab=${activeTab}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="font-display text-xl font-extrabold text-[#342821] hover:text-[#bf574f]"
+                    >
+                      {item.title}
+                    </Link>
+                    <span className="font-ticket text-xs text-[#7d6b5c]">({item.year})</span>
+                    <span className="bg-[#eae1c9] px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase text-[#5c4b3f]">
+                      {item.type}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-[#5c4b3f]">
+                    {item.director} · {item.genres.join(" / ")} ·{" "}
+                    {item.type === "series"
+                      ? `${progress?.total || 0} episodes`
+                      : formatRuntime(item.runtimeMinutes)}
+                  </p>
+
+                  {item.personalNotes && (
+                    <p className="text-xs italic text-[#7d6b5c]">{item.personalNotes}</p>
+                  )}
+
+                  {progress && item.type === "series" && (
+                    <div className="max-w-sm pt-1.5">
+                      <div className="flex items-center justify-between font-ticket text-[10px] font-semibold text-[#5c4b3f]">
+                        <span>
+                          {progress.watched}/{progress.total} episodes
+                        </span>
+                        <span>{progress.percent}%</span>
+                      </div>
+                      <div className="mt-1 h-2 w-full bg-[#ded2b4]">
+                        <div
+                          className="h-full bg-[#3f7d7e]"
+                          style={{ width: `${progress.percent}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end"
+                >
+                  <div className="flex items-center gap-1 font-ticket text-xs font-bold text-[#bf574f]">
+                    <Star className="h-3.5 w-3.5 fill-[#bf574f] text-[#bf574f]" />
+                    <span>
+                      {item.userRating !== null
+                        ? `${item.userRating}/10`
+                        : `${item.communityRating.toFixed(1)} ref`}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {activeTab === "watchlist" && (
+                      <button
+                        type="button"
+                        onClick={() => setStatus(item.id, "watching")}
+                        className="inline-flex h-9 items-center gap-1 bg-[#3f7d7e] px-3 text-[10px] font-bold uppercase text-[#f6f0df]"
+                      >
+                        <Play className="h-3 w-3" /> Start
+                      </button>
+                    )}
+
+                    {activeTab !== "completed" && (
+                      <button
+                        type="button"
+                        onClick={() => setStatus(item.id, "completed")}
+                        className="inline-flex h-9 items-center gap-1 bg-[#342821] px-3 text-[10px] font-bold uppercase text-[#f6f0df]"
+                      >
+                        <CheckCircle2 className="h-3 w-3" /> Done
+                      </button>
+                    )}
+
+                    <RetroSelect
+                      value={item.status}
+                      onChange={(v) => setStatus(item.id, v as WatchStatus)}
+                      size="md"
+                      className="w-[126px]"
+                      ariaLabel={`Status for ${item.title}`}
+                      options={[
+                        { value: "archive", label: "In Archive" },
+                        ...TABS.map((s) => ({
+                          value: s,
+                          label: STATUS_META[s].label,
+                        })),
+                      ]}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatus(item.id, "archive");
+                        notify(
+                          `Removed "${item.title}" from ${STATUS_META[activeTab].label}`,
+                          "brass"
+                        );
+                      }}
+                      title={`Remove from ${STATUS_META[activeTab].label}`}
+                      aria-label={`Remove ${item.title} from ${STATUS_META[activeTab].label}`}
+                      className="inline-flex h-9 w-9 items-center justify-center border border-[#bf574f]/75 text-[#bf574f] transition-colors hover:bg-[#bf574f] hover:text-[#f6f0df]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Watchlist Add Modal: Default = From Archive, Slider Toggle -> Search TMDB */}
+      {pickerOpen && (
+        <div
+          className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4 backdrop-blur-[2px]"
+          onClick={() => setPickerOpen(false)}
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden border-2 border-[#342821] bg-[#eae1c9] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/45 bg-[#bf574f] px-6 py-4 text-[#f6f0df]">
+              <h2 className="font-display text-2xl font-extrabold">
+                Add to {STATUS_META[activeTab].label}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(false)}
+                className="p-1 text-[#f6f0df] hover:text-[#342821]"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 overflow-y-auto p-5">
+              {/* Source Slider Switch: Archive (default) vs TMDB */}
+              <div className="flex items-center justify-between gap-3 border border-[#5c4b3f]/25 bg-[#f6f0df] px-4 py-2.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#342821]">
+                  {useTmdb ? (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5 text-[#3f7d7e]" />
+                      <span>Searching TMDB</span>
+                    </>
+                  ) : (
+                    <span>Picking from your Archive</span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={useTmdb}
+                  onClick={() => {
+                    setUseTmdb((v) => !v);
+                    setTmdbHits([]);
+                    setHasSearchedTmdb(false);
+                    window.setTimeout(() => inputRef.current?.focus(), 20);
+                  }}
+                  className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.06em] text-[#5c4b3f]"
+                >
+                  <span className={!useTmdb ? "text-[#342821]" : "opacity-55"}>Archive</span>
+                  <span
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                      useTmdb ? "bg-[#3f7d7e]" : "bg-[#342821]"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-[#f6f0df] transition-transform ${
+                        useTmdb ? "translate-x-6" : "translate-x-1"
+                      }`}
+                    />
+                  </span>
+                  <span className={useTmdb ? "text-[#3f7d7e]" : "opacity-55"}>TMDB</span>
+                </button>
+              </div>
+
+              {/* Search Input */}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
+                <input
+                  ref={inputRef}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={
+                    useTmdb
+                      ? "Search TMDB for any movie or series..."
+                      : "Search your archive..."
+                  }
+                  className="h-10 w-full border border-[#5c4b3f]/35 bg-[#f6f0df] pl-9 pr-9 text-sm text-[#342821] placeholder-[#7d6b5c] focus:border-[#3f7d7e] focus:outline-none"
+                />
+                {searchingTmdb && (
+                  <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#3f7d7e]" />
+                )}
+              </div>
+
+              {/* List of Results */}
+              {!useTmdb ? (
+                <div className="max-h-[360px] space-y-2 overflow-y-auto pr-0.5">
+                  {archiveCandidates.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-[#7d6b5c]">
+                      No matching titles in your archive. Flip the switch above to search TMDB!
+                    </p>
+                  ) : (
+                    archiveCandidates.map((it) => {
+                      const thumb = resolvePosterUrl(it.posterUrl);
+                      return (
+                        <div
+                          key={it.id}
+                          className="flex items-center gap-3 border border-[#5c4b3f]/20 bg-[#f6f0df] p-2"
+                        >
+                          <div className="h-14 w-10 shrink-0 overflow-hidden bg-[#342821]">
+                            {thumb && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={thumb} alt={it.title} className="h-full w-full object-cover" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-display text-sm font-bold text-[#342821]">
+                              {it.title}
+                            </div>
+                            <div className="font-ticket text-[10px] uppercase text-[#7d6b5c]">
+                              {it.type} · {it.year} · Currently: {STATUS_META[it.status].shortLabel}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleAddFromArchive(it.id, it.title, it.type)}
+                            className="ribbon-pill shrink-0 bg-[#3f7d7e] text-[#f6f0df] hover:bg-[#2e5d5e]"
+                          >
+                            <Plus className="h-3 w-3" /> Add
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              ) : (
+                <div className="max-h-[360px] space-y-2 overflow-y-auto pr-0.5">
+                  {query.trim().length < 2 ? (
+                    <p className="py-8 text-center text-xs text-[#7d6b5c]">
+                      Start typing a movie or series name to search TMDB...
+                    </p>
+                  ) : !searchingTmdb && hasSearchedTmdb && tmdbHits.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-[#7d6b5c]">
+                      No TMDB matches for &ldquo;{query.trim()}&rdquo;.
+                    </p>
+                  ) : (
+                    tmdbHits.map((hit) => (
+                      <div
+                        key={`${hit.type}-${hit.tmdbId}`}
+                        className="flex items-center gap-3 border border-[#5c4b3f]/20 bg-[#f6f0df] p-2"
+                      >
+                        <div className="h-14 w-10 shrink-0 overflow-hidden bg-[#342821]">
+                          {hit.poster && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={hit.poster} alt={hit.title} className="h-full w-full object-cover" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-display text-sm font-bold text-[#342821]">
+                            {hit.title}
+                          </div>
+                          <div className="font-ticket text-[10px] uppercase text-[#7d6b5c]">
+                            {hit.type} · {hit.year}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={addingTmdbId !== null}
+                          onClick={() => handleAddFromTmdb(hit)}
+                          className="ribbon-pill shrink-0 bg-[#bf574f] text-[#f6f0df] hover:bg-[#9c423b] disabled:opacity-60"
+                        >
+                          {addingTmdbId === hit.tmdbId ? "Adding..." : "Add"}
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function WatchlistPage() {
+  return (
+    <Suspense fallback={null}>
+      <WatchlistContent />
+    </Suspense>
+  );
+}
