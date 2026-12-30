@@ -206,6 +206,7 @@ export interface UserSettings {
 
 export interface ArchiveSnapshot {
   version: number;
+  catalogVersion?: number;
   exportedAt: string;
   items: MediaItem[];
   diary: DiaryEntry[];

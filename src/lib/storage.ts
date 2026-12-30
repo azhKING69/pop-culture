@@ -9,7 +9,13 @@ import {
   type UserSettings,
 } from "@/types/media";
 import { getNextCatalogNo, slugify } from "@/lib/format";
-import { DEFAULT_SETTINGS, SEED_DIARY, SEED_ITEMS, SEED_LISTS } from "@/lib/seed-data";
+import {
+  CATALOG_VERSION,
+  DEFAULT_SETTINGS,
+  SEED_DIARY,
+  SEED_ITEMS,
+  SEED_LISTS,
+} from "@/lib/seed-data";
 
 const STORAGE_KEY = "popculture_archive_v4";
 export const ARCHIVE_VERSION = 4;
@@ -96,10 +102,73 @@ export function pickPosterTheme(seedText: string, motifOverride?: PosterMotif): 
   return motifOverride ? { ...base, motif: motifOverride } : { ...base };
 }
 
+const OLD_PLACEHOLDER_LISTS = new Map<string, string>([
+  ["crime-and-power", "Crime & Power"],
+  ["westeros-saga", "Westeros"],
+  ["comic-universe", "Heroes & Antiheroes"],
+  ["mind-benders", "Mind-Benders & Thrillers"],
+]);
+
+function sameMediaEntry(a: MediaItem, b: MediaItem): boolean {
+  if (a.externalId && b.externalId && a.externalId === b.externalId) return true;
+  return (
+    a.type === b.type &&
+    a.title.trim().toLowerCase() === b.title.trim().toLowerCase() &&
+    a.year === b.year
+  );
+}
+
+function mergeCatalogUpdate(
+  existingItems: MediaItem[],
+  existingLists: CustomList[]
+): { items: MediaItem[]; lists: CustomList[] } {
+  const mergedItems = [...existingItems];
+  const seedIdToActualId = new Map<string, string>();
+
+  for (const seed of SEED_ITEMS) {
+    const match = mergedItems.find((it) => sameMediaEntry(it, seed));
+    if (match) {
+      seedIdToActualId.set(seed.id, match.id);
+    } else {
+      mergedItems.push(seed);
+      seedIdToActualId.set(seed.id, seed.id);
+    }
+  }
+
+  const cleanedLists = existingLists.filter((l) => {
+    const oldName = OLD_PLACEHOLDER_LISTS.get(l.id);
+    return !(oldName && l.name === oldName);
+  });
+
+  const existingListIds = new Set(cleanedLists.map((l) => l.id));
+  const existingListNames = new Set(
+    cleanedLists.map((l) => l.name.trim().toLowerCase())
+  );
+
+  const mergedLists = [...cleanedLists];
+  for (const seedList of SEED_LISTS) {
+    if (
+      existingListIds.has(seedList.id) ||
+      existingListNames.has(seedList.name.trim().toLowerCase())
+    ) {
+      continue;
+    }
+    mergedLists.push({
+      ...seedList,
+      itemIds: Array.from(
+        new Set(seedList.itemIds.map((id) => seedIdToActualId.get(id) || id))
+      ),
+    });
+  }
+
+  return { items: mergedItems, lists: mergedLists };
+}
+
 export function loadArchive(): ArchiveSnapshot {
   if (typeof window === "undefined") {
     return {
       version: ARCHIVE_VERSION,
+      catalogVersion: CATALOG_VERSION,
       exportedAt: new Date().toISOString(),
       items: SEED_ITEMS,
       diary: SEED_DIARY,
@@ -113,6 +182,7 @@ export function loadArchive(): ArchiveSnapshot {
     if (!raw) {
       const initial: ArchiveSnapshot = {
         version: ARCHIVE_VERSION,
+        catalogVersion: CATALOG_VERSION,
         exportedAt: new Date().toISOString(),
         items: SEED_ITEMS,
         diary: SEED_DIARY,
@@ -128,20 +198,39 @@ export function loadArchive(): ArchiveSnapshot {
     if (!mergedSettings.archiveTitle || mergedSettings.archiveTitle === "MATINÉE") {
       mergedSettings.archiveTitle = "pop-culture";
     }
-    return {
+    const baseItems: MediaItem[] = Array.isArray(parsed.items)
+      ? parsed.items.map((it) => ({ ...it, genres: normalizeGenres(it.genres || []) }))
+      : SEED_ITEMS;
+    const baseLists: CustomList[] = Array.isArray(parsed.lists)
+      ? parsed.lists
+      : SEED_LISTS;
+    const parsedCatalogVersion = parsed.catalogVersion ?? 1;
+
+    const synced =
+      parsedCatalogVersion < CATALOG_VERSION
+        ? mergeCatalogUpdate(baseItems, baseLists)
+        : { items: baseItems, lists: baseLists };
+
+    const result: ArchiveSnapshot = {
       version: ARCHIVE_VERSION,
+      catalogVersion: CATALOG_VERSION,
       exportedAt: parsed.exportedAt || new Date().toISOString(),
-      items: Array.isArray(parsed.items)
-        ? parsed.items.map((it) => ({ ...it, genres: normalizeGenres(it.genres || []) }))
-        : SEED_ITEMS,
+      items: synced.items,
       diary: Array.isArray(parsed.diary) ? parsed.diary : SEED_DIARY,
-      lists: Array.isArray(parsed.lists) ? parsed.lists : SEED_LISTS,
+      lists: synced.lists,
       userLists: ensureFavoritesList(Array.isArray(parsed.userLists) ? parsed.userLists : []),
       settings: mergedSettings,
     };
+
+    if (parsedCatalogVersion < CATALOG_VERSION) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(result));
+    }
+
+    return result;
   } catch {
     return {
       version: ARCHIVE_VERSION,
+      catalogVersion: CATALOG_VERSION,
       exportedAt: new Date().toISOString(),
       items: SEED_ITEMS,
       diary: SEED_DIARY,
@@ -163,6 +252,7 @@ export function saveArchive(
   try {
     const payload: ArchiveSnapshot = {
       version: ARCHIVE_VERSION,
+      catalogVersion: CATALOG_VERSION,
       exportedAt: new Date().toISOString(),
       items,
       diary,

@@ -12,7 +12,13 @@ import {
   type WatchStatus,
 } from "@/types/media";
 import { buildEmptySeasons, getNextCatalogNo, slugify } from "@/lib/format";
-import { DEFAULT_SETTINGS, SEED_DIARY, SEED_ITEMS, SEED_LISTS } from "@/lib/seed-data";
+import {
+  CATALOG_VERSION,
+  DEFAULT_SETTINGS,
+  SEED_DIARY,
+  SEED_ITEMS,
+  SEED_LISTS,
+} from "@/lib/seed-data";
 import {
   ARCHIVE_VERSION,
   FAVORITES_LIST_ID,
@@ -729,6 +735,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
   const exportJson = useCallback(() => {
     exportArchiveJson({
       version: ARCHIVE_VERSION,
+      catalogVersion: CATALOG_VERSION,
       exportedAt: new Date().toISOString(),
       items,
       diary,
