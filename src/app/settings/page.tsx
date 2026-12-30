@@ -24,78 +24,81 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="space-y-8 animate-fade-up">
-      <div className="border-b border-dashed border-[#5c4b3f]/45 pb-5">
-        <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
-          Settings
-        </h1>
-      </div>
+    <div className="flex min-h-[calc(100vh-150px)] flex-col animate-fade-up">
+      <div className="space-y-8">
+        <div className="border-b border-dashed border-[#5c4b3f]/45 pb-5">
+          <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
+            Settings
+          </h1>
+        </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="retro-card flex flex-col justify-between space-y-4 p-6">
-          <div className="space-y-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <section className="retro-card flex flex-col justify-between space-y-4 p-6">
+            <div className="space-y-2">
+              <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">
+                JSON Backup
+              </h2>
+              <p className="text-sm text-[#5c4b3f]">
+                Storing <strong>{items.length}</strong> titles,{" "}
+                <strong>{diary.length}</strong> diary logs, and{" "}
+                <strong>{lists.length}</strong> franchises locally.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={exportJson}
+                className="ribbon-btn ribbon-btn-teal"
+              >
+                <Download className="h-3.5 w-3.5" /> Export JSON
+              </button>
+              <input
+                ref={jsonInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleJsonUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => jsonInputRef.current?.click()}
+                className="inline-flex h-10 items-center gap-1.5 border border-[#5c4b3f]/40 bg-[#eae1c9] px-4 text-xs font-bold text-[#342821] hover:border-[#bf574f]"
+              >
+                <Upload className="h-3.5 w-3.5" /> Restore JSON
+              </button>
+            </div>
+          </section>
+
+          <section className="flex flex-col justify-between space-y-4 border-2 border-dashed border-[#bf574f] bg-[#f6f0df] p-6">
             <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">
-              JSON Backup
+              Reset
             </h2>
-            <p className="text-sm text-[#5c4b3f]">
-              Storing <strong>{items.length}</strong> titles,{" "}
-              <strong>{diary.length}</strong> diary logs, and{" "}
-              <strong>{lists.length}</strong> franchises locally.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={exportJson}
-              className="ribbon-btn ribbon-btn-teal"
-            >
-              <Download className="h-3.5 w-3.5" /> Export JSON
-            </button>
-            <input
-              ref={jsonInputRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleJsonUpload}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => jsonInputRef.current?.click()}
-              className="inline-flex h-10 items-center gap-1.5 border border-[#5c4b3f]/40 bg-[#eae1c9] px-4 text-xs font-bold text-[#342821] hover:border-[#bf574f]"
-            >
-              <Upload className="h-3.5 w-3.5" /> Restore JSON
-            </button>
-          </div>
-        </section>
-
-        <section className="flex flex-col justify-between space-y-4 border-2 border-dashed border-[#bf574f] bg-[#f6f0df] p-6">
-          <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">
-            Reset
-          </h2>
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm("Reset all local data back to defaults?")) {
-                  resetArchive();
-                }
-              }}
-              className="inline-flex h-10 items-center gap-1.5 bg-[#bf574f] px-4 text-xs font-bold text-[#f6f0df] hover:bg-[#9c423b]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> Reset Data
-            </button>
-          </div>
-        </section>
+            <div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("Reset all local data back to defaults?")) {
+                    resetArchive();
+                  }
+                }}
+                className="inline-flex h-10 items-center gap-1.5 bg-[#bf574f] px-4 text-xs font-bold text-[#f6f0df] hover:bg-[#9c423b]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Reset Data
+              </button>
+            </div>
+          </section>
+        </div>
       </div>
 
-      <div className="pt-8 text-center">
+      <div className="mt-auto flex justify-center pt-10">
         <a
           href="https://www.instagram.com/zizzyesque/"
           target="_blank"
           rel="noopener noreferrer"
-          className="font-ticket text-xs font-semibold tracking-[0.08em] text-[#bf574f] transition-opacity hover:opacity-75"
+          className="inline-flex items-center gap-1.5 font-brand text-xs font-bold leading-none tracking-[0.06em] text-[#bf574f] transition-opacity hover:opacity-75"
         >
-          © zizzyesque
+          <span className="text-[13px] leading-none">©</span>
+          <span>zizzyesque</span>
         </a>
       </div>
     </div>
