@@ -189,6 +189,7 @@ export function loadArchive(): ArchiveSnapshot {
       diary: SEED_DIARY,
       lists: SEED_LISTS,
       userLists: [makeFavoritesList()],
+      editorLists: [],
       settings: DEFAULT_SETTINGS,
     };
   }
@@ -203,6 +204,7 @@ export function loadArchive(): ArchiveSnapshot {
         diary: SEED_DIARY,
         lists: SEED_LISTS,
         userLists: [makeFavoritesList()],
+        editorLists: [],
         settings: DEFAULT_SETTINGS,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
@@ -234,6 +236,7 @@ export function loadArchive(): ArchiveSnapshot {
       diary: Array.isArray(parsed.diary) ? parsed.diary : SEED_DIARY,
       lists: synced.lists,
       userLists: ensureFavoritesList(Array.isArray(parsed.userLists) ? parsed.userLists : []),
+      editorLists: Array.isArray(parsed.editorLists) ? parsed.editorLists : [],
       settings: mergedSettings,
     };
 
@@ -251,6 +254,7 @@ export function loadArchive(): ArchiveSnapshot {
       diary: SEED_DIARY,
       lists: SEED_LISTS,
       userLists: [makeFavoritesList()],
+      editorLists: [],
       settings: DEFAULT_SETTINGS,
     };
   }
@@ -262,7 +266,8 @@ export function saveArchive(
   lists: CustomList[],
   settings: UserSettings,
   userLists: CustomList[] = [makeFavoritesList()],
-  catalogVersion: number = CATALOG_VERSION
+  catalogVersion: number = CATALOG_VERSION,
+  editorLists: CustomList[] = []
 ): void {
   if (typeof window === "undefined") return;
   try {
@@ -274,6 +279,7 @@ export function saveArchive(
       diary,
       lists,
       userLists: ensureFavoritesList(userLists),
+      editorLists,
       settings,
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));

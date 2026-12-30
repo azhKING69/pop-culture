@@ -33,6 +33,7 @@ export async function GET(req: NextRequest) {
       chunkCount?: number;
       itemCount?: number;
       franchiseCount?: number;
+      editorListCount?: number;
       updatedAt?: string;
     };
 
@@ -46,6 +47,7 @@ export async function GET(req: NextRequest) {
           version,
           itemCount: meta.itemCount ?? 0,
           franchiseCount: meta.franchiseCount ?? 0,
+          editorListCount: meta.editorListCount ?? 0,
           updatedAt: meta.updatedAt || null,
         },
         { headers: { "Cache-Control": "no-store" } }
@@ -54,8 +56,9 @@ export async function GET(req: NextRequest) {
 
     const chunkCount = Math.max(0, Number(meta.chunkCount) || 0);
     const col = db.collection("catalog");
-    const [franchisesSnap, ...chunkSnaps] = await Promise.all([
+    const [franchisesSnap, editorsSnap, ...chunkSnaps] = await Promise.all([
       col.doc("franchises").get(),
+      col.doc("editors").get(),
       ...Array.from({ length: chunkCount }, (_, i) => col.doc(`items_${i}`).get()),
     ]);
 
@@ -70,6 +73,9 @@ export async function GET(req: NextRequest) {
     const franchisesData = franchisesSnap.data() as { lists?: CustomList[] } | undefined;
     const lists = Array.isArray(franchisesData?.lists) ? franchisesData.lists : [];
 
+    const editorsData = editorsSnap.data() as { lists?: CustomList[] } | undefined;
+    const editorLists = Array.isArray(editorsData?.lists) ? editorsData.lists : [];
+
     return NextResponse.json(
       {
         configured: true,
@@ -78,6 +84,7 @@ export async function GET(req: NextRequest) {
         updatedAt: meta.updatedAt || null,
         items,
         lists,
+        editorLists,
       },
       { headers: { "Cache-Control": "no-store" } }
     );

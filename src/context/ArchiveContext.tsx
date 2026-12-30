@@ -75,6 +75,7 @@ interface ArchiveContextValue {
   diary: DiaryEntry[];
   lists: CustomList[];
   userLists: CustomList[];
+  editorLists: CustomList[];
   settings: UserSettings;
   toasts: ToastMessage[];
   commandOpen: boolean;
@@ -122,6 +123,7 @@ interface ArchiveContextValue {
   resetStats: () => void;
   resetArchive: () => void;
   setCatalogVersion: (version: number) => void;
+  setEditorLists: (lists: CustomList[]) => void;
 
   // Lookups
   getBySlug: (slug: string) => MediaItem | undefined;
@@ -188,6 +190,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
   const [diary, setDiary] = useState<DiaryEntry[]>(SEED_DIARY);
   const [lists, setLists] = useState<CustomList[]>(SEED_LISTS);
   const [userLists, setUserLists] = useState<CustomList[]>(() => [makeFavoritesList()]);
+  const [editorLists, setEditorLists] = useState<CustomList[]>([]);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -221,6 +224,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
         : loadedUserLists
     );
     setSettings(snap.settings);
+    setEditorLists(Array.isArray(snap.editorLists) ? snap.editorLists : []);
     setCatalogVersion(snap.catalogVersion ?? CATALOG_VERSION);
     setHydrated(true);
   }, []);
@@ -228,8 +232,8 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
   // Persist changes
   useEffect(() => {
     if (!hydrated) return;
-    saveArchive(items, diary, lists, settings, userLists, catalogVersion);
-  }, [hydrated, items, diary, lists, settings, userLists, catalogVersion]);
+    saveArchive(items, diary, lists, settings, userLists, catalogVersion, editorLists);
+  }, [hydrated, items, diary, lists, settings, userLists, catalogVersion, editorLists]);
 
   // Global Cmd+K / Ctrl+K shortcut
   useEffect(() => {
@@ -771,6 +775,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
           version?: number;
           items?: MediaItem[];
           lists?: CustomList[];
+          editorLists?: CustomList[];
         };
         if (cancelled || !Array.isArray(full.items) || !full.version) return;
 
@@ -788,6 +793,9 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
           setLists(merged.lists);
           return merged.items;
         });
+        if (Array.isArray(full.editorLists)) {
+          setEditorLists(full.editorLists);
+        }
         setCatalogVersion(full.version);
         if (addedCount > 0 || addedFranchises > 0) {
           const parts: string[] = [];
@@ -915,6 +923,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       diary,
       lists,
       userLists: syncedUserLists,
+      editorLists,
       settings,
       toasts,
       commandOpen,
@@ -950,6 +959,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       resetStats,
       resetArchive,
       setCatalogVersion,
+      setEditorLists,
       getBySlug,
       getById,
     }),
@@ -960,6 +970,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       diary,
       lists,
       syncedUserLists,
+      editorLists,
       settings,
       toasts,
       commandOpen,

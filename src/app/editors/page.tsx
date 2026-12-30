@@ -1,0 +1,197 @@
+"use client";
+
+import React, { useState } from "react";
+import { ArrowLeft, Heart } from "lucide-react";
+import { useArchive } from "@/context/ArchiveContext";
+import { resolvePosterUrl } from "@/lib/poster-url";
+import { MediaCard } from "@/components/MediaCard";
+
+export default function EditorsListsPage() {
+  const { items, editorLists } = useArchive();
+  const [selectedListId, setSelectedListId] = useState<string | null>(null);
+
+  const activeList = selectedListId
+    ? editorLists.find((l) => l.id === selectedListId) || null
+    : null;
+
+  if (activeList) {
+    const isFavorites = activeList.id === "favorites" || Boolean(activeList.locked);
+    const listItems = activeList.itemIds
+      .map((id) => items.find((it) => it.id === id))
+      .filter((x): x is NonNullable<typeof x> => Boolean(x))
+      .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+
+    return (
+      <div className="space-y-6 animate-fade-up">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setSelectedListId(null)}
+            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
+          >
+            <ArrowLeft className="h-4 w-4" /> Editor&apos;s
+          </button>
+          <span className="bg-[#eae1c9] px-2.5 py-1 font-ticket text-[10px] font-bold uppercase tracking-[0.1em] text-[#5c4b3f]">
+            Read-only
+          </span>
+        </div>
+
+        <div className="retro-card border-l-4 border-l-[#bf574f] p-6">
+          <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
+            {listItems.length} {listItems.length === 1 ? "title" : "titles"}
+            {activeList.subtitle ? ` · ${activeList.subtitle}` : ""}
+          </p>
+          <h1 className="mt-1 flex items-center gap-3 font-display text-4xl font-extrabold text-[#bf574f]">
+            {isFavorites && <Heart className="h-8 w-8 fill-[#bf574f] text-[#bf574f]" />}
+            <span>{activeList.name}</span>
+          </h1>
+          {activeList.description && (
+            <p className="mt-2 max-w-2xl text-sm text-[#5c4b3f]">{activeList.description}</p>
+          )}
+        </div>
+
+        {listItems.length === 0 ? (
+          <div className="retro-card px-6 py-16 text-center">
+            <p className="font-display text-2xl font-bold text-[#342821]">
+              Nothing in this list yet
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {listItems.map((it) => (
+              <MediaCard
+                key={it.id}
+                item={it}
+                showStatus
+                href={`/title/${it.slug}?from=editors`}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8 animate-fade-up">
+      <div className="border-b border-dashed border-[#5c4b3f]/45 pb-5">
+        <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
+          Editor&apos;s
+        </h1>
+      </div>
+
+      {editorLists.length === 0 ? (
+        <div className="retro-card px-6 py-16 text-center">
+          <p className="font-display text-2xl font-bold text-[#342821]">
+            No Editor&apos;s lists published yet
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {editorLists.map((list) => {
+            const isFavorites = list.id === "favorites" || Boolean(list.locked);
+            const allEntries = list.itemIds
+              .map((id) => items.find((i) => i.id === id))
+              .filter((x): x is NonNullable<typeof x> => Boolean(x))
+              .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+            const preview = allEntries.slice(0, 3);
+            const remaining = Math.max(0, allEntries.length - 3);
+
+            const stackStyles = [
+              "left-0 top-0 z-30 w-[62%] shadow-[0_12px_24px_-8px_rgba(42,30,22,0.5)] group-hover:-translate-y-0.5",
+              "left-[19%] top-3.5 z-20 w-[62%] shadow-[0_10px_20px_-8px_rgba(42,30,22,0.42)] group-hover:translate-x-0.5",
+              "left-[38%] top-7 z-10 w-[62%] shadow-[0_8px_16px_-8px_rgba(42,30,22,0.36)] group-hover:translate-x-1",
+            ];
+
+            return (
+              <button
+                key={list.id}
+                type="button"
+                onClick={() => setSelectedListId(list.id)}
+                className="group flex h-full flex-col text-left"
+              >
+                <div
+                  className={`ribbon-pill max-w-full self-start text-xs font-bold text-[#f6f0df] ${
+                    isFavorites ? "bg-[#342821]" : "bg-[#bf574f]"
+                  }`}
+                >
+                  {isFavorites && (
+                    <Heart className="h-3 w-3 shrink-0 fill-[#bf574f] text-[#bf574f]" />
+                  )}
+                  <span className="truncate">{list.name}</span>
+                </div>
+
+                <div className="retro-card mt-2 flex w-full flex-1 flex-col p-3.5 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-[#bf574f]/65">
+                  <div className="relative aspect-[1/1.06] w-full">
+                    {preview.length > 0 ? (
+                      preview.map((it, idx) => {
+                        const imgSrc = resolvePosterUrl(it.posterUrl);
+                        return (
+                          <div
+                            key={it.id}
+                            className={`absolute aspect-[2/3] overflow-hidden border-[4px] border-[#f6f0df] bg-[#342821] transition-transform duration-200 ${stackStyles[idx]}`}
+                          >
+                            {imgSrc ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={imgSrc}
+                                alt={it.title}
+                                className="h-full w-full object-cover object-center"
+                              />
+                            ) : (
+                              <div className="flex h-full items-center justify-center p-2 text-center font-display text-[10px] font-bold text-[#eae1c9]">
+                                {it.title}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="flex h-full flex-col items-center justify-center gap-2 bg-[#eae1c9] px-3 text-center">
+                        {isFavorites && (
+                          <Heart className="h-6 w-6 text-[#bf574f]/50" />
+                        )}
+                        <span className="font-ticket text-[11px] text-[#7d6b5c]">
+                          Empty list
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex flex-1 flex-col border-t border-dashed border-[#5c4b3f]/25 pt-2.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                      <span className="truncate text-[#3f7d7e]">
+                        {isFavorites ? "Editor's Picks" : list.subtitle || "Editor's List"}
+                      </span>
+                      <span className="shrink-0 font-ticket text-[10px] text-[#7d6b5c]">
+                        {allEntries.length} {allEntries.length === 1 ? "title" : "titles"}
+                      </span>
+                    </div>
+
+                    {preview.length > 0 && (
+                      <ul className="mt-2 space-y-0.5 text-xs text-[#342821]">
+                        {preview.map((it, idx) => (
+                          <li key={it.id} className="flex items-baseline gap-1.5">
+                            <span className="shrink-0 font-ticket text-[9px] text-[#9e8e7e]">
+                              {idx + 1}.
+                            </span>
+                            <span className="truncate font-medium">{it.title}</span>
+                          </li>
+                        ))}
+                        {remaining > 0 && (
+                          <li className="pt-0.5 font-ticket text-[10px] text-[#7d6b5c]">
+                            +{remaining} more
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

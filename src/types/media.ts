@@ -212,6 +212,7 @@ export interface ArchiveSnapshot {
   diary: DiaryEntry[];
   lists: CustomList[];
   userLists?: CustomList[];
+  editorLists?: CustomList[];
   settings: UserSettings;
 }
 

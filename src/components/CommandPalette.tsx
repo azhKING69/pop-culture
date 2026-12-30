@@ -10,6 +10,7 @@ const QUICK_ROUTES = [
   { href: "/discover", label: "Archive" },
   { href: "/lists", label: "Franchises" },
   { href: "/diary", label: "Diary" },
+  { href: "/editors", label: "Editor's" },
   { href: "/my-lists", label: "My Lists" },
   { href: "/watchlist", label: "Watchlist" },
   { href: "/settings", label: "Settings" },

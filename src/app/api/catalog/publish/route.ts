@@ -21,6 +21,7 @@ export async function POST(req: NextRequest) {
       password?: string;
       items?: MediaItem[];
       lists?: CustomList[];
+      userLists?: CustomList[];
     };
 
     const expected = process.env.ADMIN_PASSWORD;
@@ -33,7 +34,6 @@ export async function POST(req: NextRequest) {
 
     const password = typeof body.password === "string" ? body.password : "";
     if (!verifyPassword(password)) {
-      // Small delay slows down brute-force attempts
       await new Promise((r) => setTimeout(r, 600));
       return NextResponse.json({ error: "Wrong password." }, { status: 401 });
     }
@@ -57,7 +57,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { items, lists } = sanitizeCatalogPayload(body.items || [], body.lists || []);
+    const { items, lists, editorLists } = sanitizeCatalogPayload(
+      body.items || [],
+      body.lists || [],
+      body.userLists || []
+    );
     if (items.length === 0) {
       return NextResponse.json(
         { error: "Cannot publish an empty archive." },
@@ -87,17 +91,18 @@ export async function POST(req: NextRequest) {
       batch.set(col.doc(`items_${idx}`), { items: chunk, version: nextVersion });
     });
 
-    // Clean up any leftover chunks if the catalog ever shrank
     for (let idx = chunks.length; idx < prevChunks; idx++) {
       batch.delete(col.doc(`items_${idx}`));
     }
 
     batch.set(col.doc("franchises"), { lists, version: nextVersion });
+    batch.set(col.doc("editors"), { lists: editorLists, version: nextVersion });
     batch.set(col.doc("meta"), {
       version: nextVersion,
       chunkCount: chunks.length,
       itemCount: items.length,
       franchiseCount: lists.length,
+      editorListCount: editorLists.length,
       updatedAt: now,
     });
 
@@ -108,6 +113,8 @@ export async function POST(req: NextRequest) {
       version: nextVersion,
       itemCount: items.length,
       franchiseCount: lists.length,
+      editorListCount: editorLists.length,
+      editorLists,
       updatedAt: now,
     });
   } catch (err) {

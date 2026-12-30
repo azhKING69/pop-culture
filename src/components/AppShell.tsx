@@ -16,6 +16,7 @@ const LEFT_NAV = [
 ];
 
 const RIGHT_NAV = [
+  { href: "/editors", label: "Editor's" },
   { href: "/my-lists", label: "My Lists" },
   { href: "/watchlist", label: "Watchlist" },
 ];

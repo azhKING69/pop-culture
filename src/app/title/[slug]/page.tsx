@@ -53,6 +53,8 @@ export default function TitleDetailPage() {
     ? "/lists"
     : fromParam === "my-lists"
     ? "/my-lists"
+    : fromParam === "editors"
+    ? "/editors"
     : fromParam === "home"
     ? "/"
     : archiveBackHref;
@@ -65,6 +67,8 @@ export default function TitleDetailPage() {
     ? "Back to Franchises"
     : fromParam === "my-lists"
     ? "Back to My Lists"
+    : fromParam === "editors"
+    ? "Back to Editor's"
     : fromParam === "home"
     ? "Back to Home"
     : "Back to Archive";

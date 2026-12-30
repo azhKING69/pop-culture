@@ -11,7 +11,7 @@ interface AdminPublishModalProps {
 }
 
 export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
-  const { items, lists, setCatalogVersion, notify } = useArchive();
+  const { items, lists, userLists, setCatalogVersion, setEditorLists, notify } = useArchive();
   const [password, setPassword] = useState("");
   const [verifiedPassword, setVerifiedPassword] = useState<string | null>(null);
   const [firestoreConfigured, setFirestoreConfigured] = useState(true);
@@ -73,7 +73,8 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
 
   const publishPayload = async (
     payloadItems: ArchiveSnapshot["items"],
-    payloadLists: ArchiveSnapshot["lists"]
+    payloadLists: ArchiveSnapshot["lists"],
+    payloadUserLists: ArchiveSnapshot["userLists"] = []
   ) => {
     if (!verifiedPassword) return;
     setPublishing(true);
@@ -88,6 +89,7 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
           password: verifiedPassword,
           items: payloadItems,
           lists: payloadLists,
+          userLists: payloadUserLists,
         }),
       });
       const data = await res.json();
@@ -98,7 +100,10 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
       if (data.version) {
         setCatalogVersion(Number(data.version));
       }
-      const msg = `Published ${data.itemCount} titles & ${data.franchiseCount} franchises (v${data.version})`;
+      if (Array.isArray(data.editorLists)) {
+        setEditorLists(data.editorLists);
+      }
+      const msg = `Published ${data.itemCount} titles, ${data.franchiseCount} franchises & ${data.editorListCount ?? 0} Editor's lists (v${data.version})`;
       setSuccessMsg(msg);
       notify(msg, "emerald");
     } catch {
@@ -120,7 +125,11 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
         setError("Invalid backup JSON — missing items array.");
         return;
       }
-      await publishPayload(parsed.items, Array.isArray(parsed.lists) ? parsed.lists : []);
+      await publishPayload(
+        parsed.items,
+        Array.isArray(parsed.lists) ? parsed.lists : [],
+        Array.isArray(parsed.userLists) ? parsed.userLists : []
+      );
     } catch {
       setError("Could not read JSON file.");
     } finally {
@@ -211,9 +220,11 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
 
               <div className="border border-[#5c4b3f]/25 bg-[#f6f0df] p-3 text-xs text-[#5c4b3f]">
                 This browser currently holds <strong className="text-[#342821]">{items.length}</strong>{" "}
-                titles and <strong className="text-[#342821]">{lists.length}</strong> franchises.
-                Personal Watchlist, Diary, My Lists, ratings, and episode progress are stripped
-                automatically before publishing.
+                titles, <strong className="text-[#342821]">{lists.length}</strong> franchises, and{" "}
+                <strong className="text-[#342821]">{userLists.length}</strong>{" "}
+                {userLists.length === 1 ? "list" : "lists"} (published read-only under{" "}
+                <strong className="text-[#342821]">Editor&apos;s</strong>). Visitors&apos; own Watchlist,
+                Diary, and My Lists stay untouched.
               </div>
 
               {error && (
@@ -233,7 +244,7 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
                 <button
                   type="button"
                   disabled={publishing || !firestoreConfigured}
-                  onClick={() => publishPayload(items, lists)}
+                  onClick={() => publishPayload(items, lists, userLists)}
                   className="ribbon-btn ribbon-btn-red w-full disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {publishing ? (
@@ -241,7 +252,7 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
                       <Loader2 className="h-3.5 w-3.5 animate-spin" /> Publishing...
                     </>
                   ) : (
-                    "Publish Current Archive & Franchises"
+                    "Publish Archive, Franchises & Editor's"
                   )}
                 </button>
 
