@@ -22,6 +22,10 @@
 
 :root {
   color-scheme: light;
+  --font-unbounded: "Unbounded";
+  --font-bricolage: "Bricolage Grotesque";
+  --font-dm-sans: "DM Sans";
+  --font-ibm-mono: "IBM Plex Mono";
   --cream: #eae1c9;
   --paper: #f6f0df;
   --cream-dark: #dcd0b2;
