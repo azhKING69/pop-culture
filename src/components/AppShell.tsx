@@ -214,6 +214,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </main>
 
+      {/* Thin Red Footer Strip */}
+      <footer className="w-full shrink-0 bg-[#bf574f] py-2 text-center">
+        <a
+          href="https://www.instagram.com/zizzyesque/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-ticket text-[11px] font-semibold tracking-[0.08em] text-[#f6f0df] transition-opacity hover:opacity-80"
+        >
+          © zizzyesque
+        </a>
+      </footer>
+
       {/* Global Overlays */}
       <CommandPalette />
       <AddMediaModal />
