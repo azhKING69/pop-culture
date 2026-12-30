@@ -12,11 +12,11 @@ const LEFT_NAV = [
   { href: "/", label: "Home" },
   { href: "/discover", label: "Archive" },
   { href: "/lists", label: "Franchises" },
-  { href: "/diary", label: "Diary" },
+  { href: "/editors", label: "Editor's" },
 ];
 
 const RIGHT_NAV = [
-  { href: "/editors", label: "Editor's" },
+  { href: "/diary", label: "Diary" },
   { href: "/my-lists", label: "My Lists" },
   { href: "/watchlist", label: "Watchlist" },
 ];
