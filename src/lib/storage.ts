@@ -118,20 +118,24 @@ function sameMediaEntry(a: MediaItem, b: MediaItem): boolean {
   );
 }
 
-function mergeCatalogUpdate(
+export function mergeCatalogUpdate(
   existingItems: MediaItem[],
-  existingLists: CustomList[]
-): { items: MediaItem[]; lists: CustomList[] } {
+  existingLists: CustomList[],
+  incomingItems: MediaItem[] = SEED_ITEMS,
+  incomingLists: CustomList[] = SEED_LISTS
+): { items: MediaItem[]; lists: CustomList[]; addedItems: number; addedLists: number } {
   const mergedItems = [...existingItems];
   const seedIdToActualId = new Map<string, string>();
+  let addedItems = 0;
 
-  for (const seed of SEED_ITEMS) {
+  for (const seed of incomingItems) {
     const match = mergedItems.find((it) => sameMediaEntry(it, seed));
     if (match) {
       seedIdToActualId.set(seed.id, match.id);
     } else {
       mergedItems.push(seed);
       seedIdToActualId.set(seed.id, seed.id);
+      addedItems += 1;
     }
   }
 
@@ -146,22 +150,33 @@ function mergeCatalogUpdate(
   );
 
   const mergedLists = [...cleanedLists];
-  for (const seedList of SEED_LISTS) {
-    if (
-      existingListIds.has(seedList.id) ||
-      existingListNames.has(seedList.name.trim().toLowerCase())
-    ) {
+  let addedLists = 0;
+  for (const seedList of incomingLists) {
+    const mappedIds = Array.from(
+      new Set(seedList.itemIds.map((id) => seedIdToActualId.get(id) || id))
+    );
+    if (existingListIds.has(seedList.id)) {
+      const idx = mergedLists.findIndex((l) => l.id === seedList.id);
+      if (idx >= 0) {
+        const current = mergedLists[idx];
+        const combined = Array.from(new Set([...current.itemIds, ...mappedIds]));
+        if (combined.length !== current.itemIds.length) {
+          mergedLists[idx] = { ...current, itemIds: combined };
+        }
+      }
+      continue;
+    }
+    if (existingListNames.has(seedList.name.trim().toLowerCase())) {
       continue;
     }
     mergedLists.push({
       ...seedList,
-      itemIds: Array.from(
-        new Set(seedList.itemIds.map((id) => seedIdToActualId.get(id) || id))
-      ),
+      itemIds: mappedIds,
     });
+    addedLists += 1;
   }
 
-  return { items: mergedItems, lists: mergedLists };
+  return { items: mergedItems, lists: mergedLists, addedItems, addedLists };
 }
 
 export function loadArchive(): ArchiveSnapshot {
@@ -246,13 +261,14 @@ export function saveArchive(
   diary: DiaryEntry[],
   lists: CustomList[],
   settings: UserSettings,
-  userLists: CustomList[] = [makeFavoritesList()]
+  userLists: CustomList[] = [makeFavoritesList()],
+  catalogVersion: number = CATALOG_VERSION
 ): void {
   if (typeof window === "undefined") return;
   try {
     const payload: ArchiveSnapshot = {
       version: ARCHIVE_VERSION,
-      catalogVersion: CATALOG_VERSION,
+      catalogVersion,
       exportedAt: new Date().toISOString(),
       items,
       diary,

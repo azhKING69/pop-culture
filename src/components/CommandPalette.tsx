@@ -12,7 +12,7 @@ const QUICK_ROUTES = [
   { href: "/diary", label: "Diary" },
   { href: "/my-lists", label: "My Lists" },
   { href: "/watchlist", label: "Watchlist" },
-  { href: "/settings", label: "Settings & Import" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export function CommandPalette() {

@@ -7,12 +7,32 @@ import { useArchive } from "@/context/ArchiveContext";
 import { getSeriesProgress } from "@/lib/format";
 import { resolvePosterUrl } from "@/lib/poster-url";
 import { CinemaPoster } from "@/components/CinemaPoster";
+import { AdminPublishModal } from "@/components/AdminPublishModal";
 
 export default function HomePage() {
   const { items, toggleEpisode, setStatus } = useArchive();
   const [activeWatchIdx, setActiveWatchIdx] = useState(0);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const secretClicksRef = useRef<{ count: number; lastAt: number }>({
+    count: 0,
+    lastAt: 0,
+  });
   const pointerStartX = useRef<number | null>(null);
   const didSwipe = useRef(false);
+
+  const handleSecretHeadingClick = () => {
+    const now = Date.now();
+    if (now - secretClicksRef.current.lastAt > 1500) {
+      secretClicksRef.current = { count: 1, lastAt: now };
+    } else {
+      secretClicksRef.current.count += 1;
+      secretClicksRef.current.lastAt = now;
+    }
+    if (secretClicksRef.current.count >= 3) {
+      secretClicksRef.current = { count: 0, lastAt: 0 };
+      setAdminOpen(true);
+    }
+  };
 
   const watchingNow = useMemo(
     () => items.filter((i) => i.status === "watching"),
@@ -180,7 +200,10 @@ export default function HomePage() {
         <div className="relative z-10 mx-auto w-full max-w-[1280px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
           <div className="mb-5 flex items-center gap-4">
             <div className="retro-rule-line-light" />
-            <span className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[#f6f0df]">
+            <span
+              onClick={handleSecretHeadingClick}
+              className="select-none font-display text-sm font-bold uppercase tracking-[0.08em] text-[#f6f0df]"
+            >
               Continue Watching
             </span>
             <div className="retro-rule-line-light" />
@@ -391,6 +414,8 @@ export default function HomePage() {
           )}
         </div>
       </section>
+
+      <AdminPublishModal open={adminOpen} onClose={() => setAdminOpen(false)} />
     </div>
   );
 }

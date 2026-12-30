@@ -27,6 +27,7 @@ import {
   importMediaFromCsv,
   loadArchive,
   makeFavoritesList,
+  mergeCatalogUpdate,
   pickPosterTheme,
   saveArchive,
   type CsvImportResult,
@@ -69,6 +70,7 @@ export interface AddMediaInput {
 
 interface ArchiveContextValue {
   hydrated: boolean;
+  catalogVersion: number;
   items: MediaItem[];
   diary: DiaryEntry[];
   lists: CustomList[];
@@ -119,6 +121,7 @@ interface ArchiveContextValue {
   importCsv: (csvText: string) => CsvImportResult;
   resetStats: () => void;
   resetArchive: () => void;
+  setCatalogVersion: (version: number) => void;
 
   // Lookups
   getBySlug: (slug: string) => MediaItem | undefined;
@@ -180,6 +183,7 @@ const ArchiveContext = createContext<ArchiveContextValue | null>(null);
 
 export function ArchiveProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
+  const [catalogVersion, setCatalogVersion] = useState<number>(CATALOG_VERSION);
   const [items, setItems] = useState<MediaItem[]>(SEED_ITEMS);
   const [diary, setDiary] = useState<DiaryEntry[]>(SEED_DIARY);
   const [lists, setLists] = useState<CustomList[]>(SEED_LISTS);
@@ -217,14 +221,15 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
         : loadedUserLists
     );
     setSettings(snap.settings);
+    setCatalogVersion(snap.catalogVersion ?? CATALOG_VERSION);
     setHydrated(true);
   }, []);
 
   // Persist changes
   useEffect(() => {
     if (!hydrated) return;
-    saveArchive(items, diary, lists, settings, userLists);
-  }, [hydrated, items, diary, lists, settings, userLists]);
+    saveArchive(items, diary, lists, settings, userLists, catalogVersion);
+  }, [hydrated, items, diary, lists, settings, userLists, catalogVersion]);
 
   // Global Cmd+K / Ctrl+K shortcut
   useEffect(() => {
@@ -732,10 +737,80 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
     [notify]
   );
 
+  // Silent background check for newer shared Firestore catalog
+  useEffect(() => {
+    if (!hydrated) return;
+    let cancelled = false;
+
+    const syncRemote = async () => {
+      try {
+        const metaRes = await fetch("/api/catalog/latest?meta=1", {
+          cache: "no-store",
+        });
+        if (!metaRes.ok) return;
+        const meta = (await metaRes.json()) as {
+          configured?: boolean;
+          exists?: boolean;
+          version?: number;
+        };
+        if (
+          cancelled ||
+          !meta.configured ||
+          !meta.exists ||
+          !meta.version ||
+          meta.version <= catalogVersion
+        ) {
+          return;
+        }
+
+        const fullRes = await fetch("/api/catalog/latest", {
+          cache: "no-store",
+        });
+        if (!fullRes.ok) return;
+        const full = (await fullRes.json()) as {
+          version?: number;
+          items?: MediaItem[];
+          lists?: CustomList[];
+        };
+        if (cancelled || !Array.isArray(full.items) || !full.version) return;
+
+        let addedCount = 0;
+        let addedFranchises = 0;
+        setItems((prevItems) => {
+          const merged = mergeCatalogUpdate(
+            prevItems,
+            lists,
+            full.items,
+            Array.isArray(full.lists) ? full.lists : []
+          );
+          addedCount = merged.addedItems;
+          addedFranchises = merged.addedLists;
+          setLists(merged.lists);
+          return merged.items;
+        });
+        setCatalogVersion(full.version);
+        if (addedCount > 0 || addedFranchises > 0) {
+          const parts: string[] = [];
+          if (addedCount > 0) parts.push(`${addedCount} new ${addedCount === 1 ? "title" : "titles"}`);
+          if (addedFranchises > 0)
+            parts.push(`${addedFranchises} ${addedFranchises === 1 ? "franchise" : "franchises"}`);
+          notify(`Catalog synced · +${parts.join(", ")}`, "emerald");
+        }
+      } catch {
+        // Offline or server unavailable — keep using fast local cache
+      }
+    };
+
+    syncRemote();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const exportJson = useCallback(() => {
     exportArchiveJson({
       version: ARCHIVE_VERSION,
-      catalogVersion: CATALOG_VERSION,
+      catalogVersion,
       exportedAt: new Date().toISOString(),
       items,
       diary,
@@ -744,7 +819,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       settings,
     });
     notify("Archive exported as JSON", "emerald");
-  }, [items, diary, lists, userLists, settings, notify]);
+  }, [catalogVersion, items, diary, lists, userLists, settings, notify]);
 
   const importJson = useCallback(
     (snapshot: ArchiveSnapshot): boolean => {
@@ -835,6 +910,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<ArchiveContextValue>(
     () => ({
       hydrated,
+      catalogVersion,
       items,
       diary,
       lists,
@@ -873,11 +949,13 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       importCsv,
       resetStats,
       resetArchive,
+      setCatalogVersion,
       getBySlug,
       getById,
     }),
     [
       hydrated,
+      catalogVersion,
       items,
       diary,
       lists,
