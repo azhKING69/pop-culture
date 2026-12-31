@@ -3,8 +3,18 @@ import type { MediaItem, SeasonItem } from "@/types/media";
 export function slugify(text: string): string {
   return text
     .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)+/g, "");
+}
+
+export function splitPeople(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s !== "—" && s.toLowerCase() !== "unknown");
 }
 
 export function formatRuntime(minutes: number): string {

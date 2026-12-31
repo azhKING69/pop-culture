@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { STATUS_META, type WatchStatus } from "@/types/media";
-import { formatDateLong, formatRuntime, getSeriesProgress } from "@/lib/format";
+import { formatDateLong, formatRuntime, getSeriesProgress, slugify, splitPeople } from "@/lib/format";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { StarRating } from "@/components/StarRating";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -405,7 +405,21 @@ export default function TitleDetailPage() {
               <span className="block font-ticket text-[9px] uppercase text-[#7d6b5c]">
                 {item.type === "series" ? "Creator" : "Director"}
               </span>
-              <span className="font-bold text-[#342821]">{item.director}</span>
+              <span className="font-bold text-[#342821]">
+                {splitPeople(item.director).length > 0
+                  ? splitPeople(item.director).map((personName, idx) => (
+                      <React.Fragment key={personName}>
+                        {idx > 0 && ", "}
+                        <Link
+                          href={`/person/${slugify(personName)}?name=${encodeURIComponent(personName)}&from=title&back=${encodeURIComponent(item.slug)}`}
+                          className="underline decoration-[#5c4b3f]/35 underline-offset-2 transition-colors hover:text-[#bf574f] hover:decoration-[#bf574f]"
+                        >
+                          {personName}
+                        </Link>
+                      </React.Fragment>
+                    ))
+                  : item.director}
+              </span>
             </div>
             <div>
               <span className="block font-ticket text-[9px] uppercase text-[#7d6b5c]">
@@ -483,7 +497,19 @@ export default function TitleDetailPage() {
           {item.cast.length > 0 && (
             <div>
               <p className="font-ticket text-[10px] font-bold uppercase text-[#7d6b5c]">Cast</p>
-              <p className="mt-1 text-sm text-[#342821]">{item.cast.join(", ")}</p>
+              <p className="mt-1 flex flex-wrap gap-x-1.5 gap-y-1 text-sm text-[#342821]">
+                {item.cast.map((actor, idx) => (
+                  <React.Fragment key={`${actor}-${idx}`}>
+                    <Link
+                      href={`/person/${slugify(actor)}?name=${encodeURIComponent(actor)}&from=title&back=${encodeURIComponent(item.slug)}`}
+                      className="underline decoration-[#5c4b3f]/30 underline-offset-2 transition-colors hover:text-[#bf574f] hover:decoration-[#bf574f]"
+                    >
+                      {actor}
+                    </Link>
+                    {idx < item.cast.length - 1 && <span className="text-[#9e8e7e]">,</span>}
+                  </React.Fragment>
+                ))}
+              </p>
             </div>
           )}
         </div>

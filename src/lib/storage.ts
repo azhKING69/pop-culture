@@ -3,6 +3,7 @@ import {
   type ArchiveSnapshot,
   type CustomList,
   type DiaryEntry,
+  type FavoriteArtist,
   type MediaItem,
   type PosterMotif,
   type PosterTheme,
@@ -200,6 +201,7 @@ function createEmptySeedSnapshot(): ArchiveSnapshot {
     lists: SEED_LISTS,
     userLists: [makeFavoritesList()],
     editorLists: [],
+    favoriteArtists: [],
     settings: DEFAULT_SETTINGS,
   };
 }
@@ -236,6 +238,7 @@ function normalizeSnapshot(parsed: Partial<ArchiveSnapshot>): {
       lists: synced.lists,
       userLists: ensureFavoritesList(Array.isArray(parsed.userLists) ? parsed.userLists : []),
       editorLists: Array.isArray(parsed.editorLists) ? parsed.editorLists : [],
+      favoriteArtists: Array.isArray(parsed.favoriteArtists) ? parsed.favoriteArtists : [],
       settings: mergedSettings,
     },
   };
@@ -293,7 +296,8 @@ export async function saveArchiveAsync(
   settings: UserSettings,
   userLists: CustomList[] = [makeFavoritesList()],
   catalogVersion: number = CATALOG_VERSION,
-  editorLists: CustomList[] = []
+  editorLists: CustomList[] = [],
+  favoriteArtists: FavoriteArtist[] = []
 ): Promise<void> {
   if (typeof window === "undefined") return;
   const payload: ArchiveSnapshot = {
@@ -305,6 +309,7 @@ export async function saveArchiveAsync(
     lists,
     userLists: ensureFavoritesList(userLists),
     editorLists,
+    favoriteArtists,
     settings,
   };
   const ok = await idbWriteSnapshot(payload);
@@ -336,9 +341,10 @@ export function saveArchive(
   settings: UserSettings,
   userLists: CustomList[] = [makeFavoritesList()],
   catalogVersion: number = CATALOG_VERSION,
-  editorLists: CustomList[] = []
+  editorLists: CustomList[] = [],
+  favoriteArtists: FavoriteArtist[] = []
 ): void {
-  void saveArchiveAsync(items, diary, lists, settings, userLists, catalogVersion, editorLists);
+  void saveArchiveAsync(items, diary, lists, settings, userLists, catalogVersion, editorLists, favoriteArtists);
 }
 
 export function exportArchiveJson(snapshot: ArchiveSnapshot): void {

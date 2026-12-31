@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Plus, Search, Star, X } from "lucide-react";
+import { ArrowRight, Heart, Plus, Search, Star, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 
 const QUICK_ROUTES = [
@@ -18,7 +18,7 @@ const QUICK_ROUTES = [
 
 export function CommandPalette() {
   const router = useRouter();
-  const { commandOpen, setCommandOpen, setAddModalOpen, items, lists } = useArchive();
+  const { commandOpen, setCommandOpen, setAddModalOpen, items, lists, peopleIndex, isFavoriteArtist } = useArchive();
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -58,6 +58,14 @@ export function CommandPalette() {
       )
       .slice(0, 8);
   }, [items, query]);
+
+  const matchedPeople = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return peopleIndex
+      .filter((p) => p.name.toLowerCase().includes(q))
+      .slice(0, 5);
+  }, [peopleIndex, query]);
 
   const matchedLists = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -146,6 +154,50 @@ export function CommandPalette() {
                   </div>
                 </button>
               ))}
+            </div>
+          )}
+
+          {matchedPeople.length > 0 && (
+            <div className="mb-3">
+              <div className="px-2 py-1 font-ticket text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d6b5c]">
+                People
+              </div>
+              {matchedPeople.map((p) => {
+                const roleText =
+                  p.directedCount > 0 && p.actedCount > 0
+                    ? "Director · Actor"
+                    : p.directedCount > 0
+                    ? "Director / Creator"
+                    : "Actor";
+                const fav = isFavoriteArtist(p.slug);
+                return (
+                  <button
+                    key={p.slug}
+                    type="button"
+                    onClick={() =>
+                      go(`/person/${p.slug}?name=${encodeURIComponent(p.name)}`)
+                    }
+                    className="flex w-full items-center justify-between gap-3 px-2 py-2 text-left hover:bg-[#eae1c9]"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-display text-sm font-bold text-[#342821]">
+                          {p.name}
+                        </span>
+                        {fav && (
+                          <Heart className="h-3 w-3 shrink-0 fill-[#bf574f] text-[#bf574f]" />
+                        )}
+                      </div>
+                      <p className="truncate font-ticket text-[10px] text-[#7d6b5c]">
+                        {roleText}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-ticket text-[10px] text-[#5c4b3f]">
+                      {p.totalCount} {p.totalCount === 1 ? "title" : "titles"}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 

@@ -204,6 +204,15 @@ export interface UserSettings {
   omdbApiKey?: string;
 }
 
+export interface FavoriteArtist {
+  slug: string;
+  name: string;
+  role?: string;
+  profileUrl?: string;
+  tmdbId?: number;
+  addedAt: string;
+}
+
 export interface ArchiveSnapshot {
   version: number;
   catalogVersion?: number;
@@ -213,6 +222,7 @@ export interface ArchiveSnapshot {
   lists: CustomList[];
   userLists?: CustomList[];
   editorLists?: CustomList[];
+  favoriteArtists?: FavoriteArtist[];
   settings: UserSettings;
 }
 

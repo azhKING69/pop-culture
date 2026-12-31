@@ -6,12 +6,13 @@ import {
   type ArchiveSnapshot,
   type CustomList,
   type DiaryEntry,
+  type FavoriteArtist,
   type MediaItem,
   type SeasonItem,
   type UserSettings,
   type WatchStatus,
 } from "@/types/media";
-import { buildEmptySeasons, getNextCatalogNo, slugify } from "@/lib/format";
+import { buildEmptySeasons, getNextCatalogNo, slugify, splitPeople } from "@/lib/format";
 import {
   CATALOG_VERSION,
   DEFAULT_SETTINGS,
@@ -69,6 +70,14 @@ export interface AddMediaInput {
   sourceProvider?: MediaItem["sourceProvider"];
 }
 
+export interface PersonIndexEntry {
+  slug: string;
+  name: string;
+  directedCount: number;
+  actedCount: number;
+  totalCount: number;
+}
+
 interface ArchiveContextValue {
   hydrated: boolean;
   catalogVersion: number;
@@ -77,6 +86,8 @@ interface ArchiveContextValue {
   lists: CustomList[];
   userLists: CustomList[];
   editorLists: CustomList[];
+  favoriteArtists: FavoriteArtist[];
+  peopleIndex: PersonIndexEntry[];
   settings: UserSettings;
   toasts: ToastMessage[];
   commandOpen: boolean;
@@ -115,6 +126,11 @@ interface ArchiveContextValue {
   updateUserList: (id: string, patch: Partial<CustomList>) => void;
   deleteUserList: (id: string) => void;
   toggleItemInUserList: (listId: string, mediaId: string) => void;
+
+  // Favorite Artists (directors, creators, actors)
+  toggleFavoriteArtist: (artist: Omit<FavoriteArtist, "addedAt">) => void;
+  updateFavoriteArtist: (slug: string, patch: Partial<FavoriteArtist>) => void;
+  isFavoriteArtist: (slugOrName: string) => boolean;
 
   // Settings & portability
   updateSettings: (patch: Partial<UserSettings>) => void;
@@ -205,6 +221,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
   const [lists, setLists] = useState<CustomList[]>(SEED_LISTS);
   const [userLists, setUserLists] = useState<CustomList[]>(() => [makeFavoritesList()]);
   const [editorLists, setEditorLists] = useState<CustomList[]>([]);
+  const [favoriteArtists, setFavoriteArtists] = useState<FavoriteArtist[]>([]);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -227,6 +244,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
     userLists: CustomList[];
     catalogVersion: number;
     editorLists: CustomList[];
+    favoriteArtists: FavoriteArtist[];
   } | null>(null);
 
   useEffect(() => {
@@ -260,6 +278,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       );
       setSettings(snap.settings);
       setEditorLists(Array.isArray(snap.editorLists) ? snap.editorLists : []);
+      setFavoriteArtists(Array.isArray(snap.favoriteArtists) ? snap.favoriteArtists : []);
       setCatalogVersion(snap.catalogVersion ?? CATALOG_VERSION);
       catalogVersionRef.current = snap.catalogVersion ?? CATALOG_VERSION;
       itemsRef.current = deduped;
@@ -273,7 +292,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
   // Debounced persist to IndexedDB (coalesces rapid clicks + flushes on pagehide)
   useEffect(() => {
     if (!hydrated) return;
-    const snap = { items, diary, lists, settings, userLists, catalogVersion, editorLists };
+    const snap = { items, diary, lists, settings, userLists, catalogVersion, editorLists, favoriteArtists };
     pendingSaveRef.current = snap;
     const timer = window.setTimeout(() => {
       pendingSaveRef.current = null;
@@ -284,11 +303,12 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
         snap.settings,
         snap.userLists,
         snap.catalogVersion,
-        snap.editorLists
+        snap.editorLists,
+        snap.favoriteArtists
       );
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [hydrated, items, diary, lists, settings, userLists, catalogVersion, editorLists]);
+  }, [hydrated, items, diary, lists, settings, userLists, catalogVersion, editorLists, favoriteArtists]);
 
   useEffect(() => {
     const flush = () => {
@@ -302,7 +322,8 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
         snap.settings,
         snap.userLists,
         snap.catalogVersion,
-        snap.editorLists
+        snap.editorLists,
+        snap.favoriteArtists
       );
     };
     window.addEventListener("pagehide", flush);
@@ -813,6 +834,78 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
     [notify]
   );
 
+  const toggleFavoriteArtist = useCallback(
+    (artist: Omit<FavoriteArtist, "addedAt">) => {
+      const slug = artist.slug || slugify(artist.name);
+      if (!slug) return;
+      let added = false;
+      setFavoriteArtists((prev) => {
+        const exists = prev.some((a) => a.slug === slug);
+        if (exists) {
+          return prev.filter((a) => a.slug !== slug);
+        }
+        added = true;
+        return [{ ...artist, slug, addedAt: new Date().toISOString() }, ...prev];
+      });
+      notify(added ? `Added ${artist.name} to Artists` : `Removed ${artist.name} from Artists`, added ? "emerald" : "brass");
+    },
+    [notify]
+  );
+
+  const updateFavoriteArtist = useCallback((slug: string, patch: Partial<FavoriteArtist>) => {
+    setFavoriteArtists((prev) =>
+      prev.map((a) => (a.slug === slug ? { ...a, ...patch } : a))
+    );
+  }, []);
+
+  const favoriteArtistSlugSet = useMemo(
+    () => new Set(favoriteArtists.map((a) => a.slug)),
+    [favoriteArtists]
+  );
+
+  const isFavoriteArtist = useCallback(
+    (slugOrName: string) =>
+      favoriteArtistSlugSet.has(slugOrName) || favoriteArtistSlugSet.has(slugify(slugOrName)),
+    [favoriteArtistSlugSet]
+  );
+
+  const peopleIndex = useMemo<PersonIndexEntry[]>(() => {
+    const map = new Map<string, { slug: string; name: string; directed: Set<string>; acted: Set<string> }>();
+    const ensure = (rawName: string) => {
+      const name = rawName.trim();
+      const slug = slugify(name);
+      if (!slug || !name) return null;
+      let entry = map.get(slug);
+      if (!entry) {
+        entry = { slug, name, directed: new Set(), acted: new Set() };
+        map.set(slug, entry);
+      }
+      return entry;
+    };
+    for (const it of items) {
+      for (const dirName of splitPeople(it.director)) {
+        const e = ensure(dirName);
+        if (e) e.directed.add(it.id);
+      }
+      for (const actorName of it.cast || []) {
+        const e = ensure(actorName);
+        if (e) e.acted.add(it.id);
+      }
+    }
+    const list: PersonIndexEntry[] = [];
+    for (const e of map.values()) {
+      const all = new Set([...e.directed, ...e.acted]);
+      list.push({
+        slug: e.slug,
+        name: e.name,
+        directedCount: e.directed.size,
+        actedCount: e.acted.size,
+        totalCount: all.size,
+      });
+    }
+    return list.sort((a, b) => b.totalCount - a.totalCount || a.name.localeCompare(b.name));
+  }, [items]);
+
   const updateSettings = useCallback(
     (patch: Partial<UserSettings>) => {
       setSettings((prev) => ({ ...prev, ...patch }));
@@ -888,10 +981,11 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       diary,
       lists,
       userLists,
+      favoriteArtists,
       settings,
     });
     notify("Archive exported as JSON", "emerald");
-  }, [catalogVersion, items, diary, lists, userLists, settings, notify]);
+  }, [catalogVersion, items, diary, lists, userLists, favoriteArtists, settings, notify]);
 
   const importJson = useCallback(
     (snapshot: ArchiveSnapshot): boolean => {
@@ -904,6 +998,9 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       if (Array.isArray(snapshot.lists)) setLists(snapshot.lists);
       if (Array.isArray(snapshot.userLists)) {
         setUserLists(ensureFavoritesList(snapshot.userLists));
+      }
+      if (Array.isArray(snapshot.favoriteArtists)) {
+        setFavoriteArtists(snapshot.favoriteArtists);
       }
       if (snapshot.settings) setSettings({ ...DEFAULT_SETTINGS, ...snapshot.settings });
       notify(`Restored ${snapshot.items.length} titles from backup`, "emerald");
@@ -978,6 +1075,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
     );
     setDiary([]);
     setUserLists([makeFavoritesList()]);
+    setFavoriteArtists([]);
     setSettings(DEFAULT_SETTINGS);
     notify("Personal data cleared — Archive, Franchises & Editor's kept", "emerald");
   }, [notify]);
@@ -1018,6 +1116,8 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       lists,
       userLists: syncedUserLists,
       editorLists,
+      favoriteArtists,
+      peopleIndex,
       settings,
       toasts,
       commandOpen,
@@ -1046,6 +1146,9 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       updateUserList,
       deleteUserList,
       toggleItemInUserList,
+      toggleFavoriteArtist,
+      updateFavoriteArtist,
+      isFavoriteArtist,
       updateSettings,
       exportJson,
       importJson,
@@ -1065,6 +1168,8 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       lists,
       syncedUserLists,
       editorLists,
+      favoriteArtists,
+      peopleIndex,
       settings,
       toasts,
       commandOpen,
@@ -1091,6 +1196,9 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       updateUserList,
       deleteUserList,
       toggleItemInUserList,
+      toggleFavoriteArtist,
+      updateFavoriteArtist,
+      isFavoriteArtist,
       updateSettings,
       exportJson,
       importJson,
