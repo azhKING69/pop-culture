@@ -590,17 +590,19 @@ function PersonContent() {
         </div>
 
         <div className="flex shrink-0 flex-nowrap items-center justify-end gap-2 sm:flex-wrap sm:gap-3">
-          <RetroSelect
-            value={sortBy}
-            onChange={(v) => setSortBy(v as "year" | "rating" | "title")}
-            className="hidden sm:block sm:w-[172px]"
-            ariaLabel="Sort filmography"
-            options={[
-              { value: "year", label: "Sort: Release Year" },
-              { value: "rating", label: "Sort: Highest Rated" },
-              { value: "title", label: "Sort: A – Z" },
-            ]}
-          />
+          <div className="hidden sm:block">
+            <RetroSelect
+              value={sortBy}
+              onChange={(v) => setSortBy(v as "year" | "rating" | "title")}
+              className="w-[172px]"
+              ariaLabel="Sort filmography"
+              options={[
+                { value: "year", label: "Sort: Release Year" },
+                { value: "rating", label: "Sort: Highest Rated" },
+                { value: "title", label: "Sort: A – Z" },
+              ]}
+            />
+          </div>
 
           <button
             type="button"
