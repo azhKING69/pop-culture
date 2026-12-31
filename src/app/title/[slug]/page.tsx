@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
   Bookmark,
   BookOpen,
   Check,
@@ -17,6 +18,7 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Star,
   Trash2,
   X,
 } from "lucide-react";
@@ -233,16 +235,100 @@ export default function TitleDetailPage() {
       .sort((a, b) => b.watchedDate.localeCompare(a.watchedDate));
   }, [diary, item]);
 
+  const itemFranchises = useMemo(() => {
+    if (!item) return [];
+    const byId = new Map(items.map((it) => [it.id, it]));
+    return lists
+      .filter((l) => l.itemIds.includes(item.id))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+      .map((l) => {
+        const valid = l.itemIds
+          .map((id) => byId.get(id))
+          .filter((x): x is NonNullable<typeof x> => Boolean(x));
+        const watched = valid.filter((x) => x.status === "completed").length;
+        return {
+          list: l,
+          watched,
+          total: valid.length,
+        };
+      });
+  }, [lists, items, item]);
+
   const related = useMemo(() => {
     if (!item) return [];
-    return items
-      .filter(
-        (other) =>
-          other.id !== item.id &&
-          other.genres.some((g) => item.genres.includes(g))
-      )
-      .slice(0, 4);
-  }, [items, item]);
+    const sameFranchiseIds = new Set<string>();
+    for (const f of itemFranchises) {
+      for (const id of f.list.itemIds) sameFranchiseIds.add(id);
+    }
+
+    const dirSet = new Set(
+      splitPeople(item.director)
+        .filter((d) => d && d !== "Unknown")
+        .map((d) => d.toLowerCase())
+    );
+    const castSet = new Set((item.cast || []).map((c) => c.trim().toLowerCase()).filter(Boolean));
+    const genreSet = new Set((item.genres || []).map((g) => g.toLowerCase()));
+    const langTokens = new Set(
+      (item.language || "")
+        .toLowerCase()
+        .split(/[,;/]+/)
+        .map((s) => s.trim())
+        .filter((s) => s && s !== "unknown" && s !== "no language")
+    );
+
+    const scored: Array<{ item: typeof item; score: number; reason: string }> = [];
+
+    for (const other of items) {
+      if (other.id === item.id) continue;
+      if (sameFranchiseIds.has(other.id)) continue;
+      if (!other.posterUrl || other.communityRating <= 0 || other.year > 2026) continue;
+
+      const otherDirs = splitPeople(other.director).map((d) => d.toLowerCase());
+      const sameDirector = dirSet.size > 0 && otherDirs.some((d) => dirSet.has(d));
+
+      let sharedCastCount = 0;
+      if (castSet.size > 0 && other.cast?.length) {
+        for (const c of other.cast) {
+          if (castSet.has(c.trim().toLowerCase())) sharedCastCount += 1;
+        }
+      }
+
+      const sharedGenres: string[] = [];
+      for (const g of other.genres || []) {
+        if (genreSet.has(g.toLowerCase())) sharedGenres.push(g);
+      }
+
+      // Require at least one meaningful creative or genre connection
+      if (!sameDirector && sharedCastCount === 0 && sharedGenres.length === 0) continue;
+
+      let score = 0;
+      if (sameDirector) score += 35;
+      score += Math.min(24, sharedCastCount * 12);
+      score += sharedGenres.length * 10;
+      if (other.type === item.type) score += 8;
+
+      const otherLangs = (other.language || "")
+        .toLowerCase()
+        .split(/[,;/]+/)
+        .map((s) => s.trim());
+      if (otherLangs.some((l) => langTokens.has(l))) score += 6;
+
+      if (Math.abs(other.year - item.year) <= 10) score += 3;
+      score += other.communityRating * 1.4;
+
+      const reason = sameDirector
+        ? "Same Director"
+        : sharedCastCount >= 2
+        ? "Shared Cast"
+        : sharedGenres.slice(0, 2).join(" · ") || "Similar";
+
+      scored.push({ item: other, score, reason });
+    }
+
+    return scored
+      .sort((a, b) => b.score - a.score || b.item.communityRating - a.item.communityRating)
+      .slice(0, 5);
+  }, [items, item, itemFranchises]);
 
   if (!item) {
     return (
@@ -502,6 +588,26 @@ export default function TitleDetailPage() {
             </h1>
             {item.originalTitle && (
               <p className="mt-1 text-sm font-medium text-[#7d6b5c]">{item.originalTitle}</p>
+            )}
+            {itemFranchises.length > 0 && (
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {itemFranchises.map(({ list, watched, total }) => (
+                  <Link
+                    key={list.id}
+                    href={`/lists?list=${encodeURIComponent(list.id)}`}
+                    className="group inline-flex items-center gap-1.5 border border-[#5c4b3f]/30 bg-[#eae1c9] px-2.5 py-1 text-xs font-semibold text-[#342821] transition-colors hover:border-[#bf574f] hover:text-[#bf574f]"
+                  >
+                    <Layers className="h-3 w-3 shrink-0 text-[#3f7d7e]" />
+                    <span>
+                      Part of <strong className="font-bold">{list.name}</strong>
+                    </span>
+                    <span className="font-ticket text-[10px] text-[#7d6b5c] group-hover:text-[#bf574f]/80">
+                      · {watched}/{total} watched
+                    </span>
+                    <ArrowRight className="h-3 w-3 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                ))}
+              </div>
             )}
           </div>
 
@@ -785,19 +891,32 @@ export default function TitleDetailPage() {
       {related.length > 0 && (
         <section className="space-y-4">
           <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">Related Titles</h2>
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-            {related.map((r) => (
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {related.map(({ item: r, reason }) => (
               <Link
                 key={r.id}
                 href={`/title/${r.slug}?from=title&back=${encodeURIComponent(item.slug)}`}
                 className="group space-y-2"
               >
-                <CinemaPoster item={r} size="md" />
-                <div className="flex items-baseline justify-between">
-                  <span className="truncate font-display text-sm font-bold text-[#342821] group-hover:text-[#bf574f]">
-                    {r.title}
-                  </span>
-                  <span className="font-ticket text-[10px] text-[#7d6b5c]">{r.year}</span>
+                <div className="relative transition-transform duration-200 group-hover:-translate-y-1">
+                  <CinemaPoster item={r} size="md" />
+                  {r.communityRating > 0 && (
+                    <div className="pointer-events-none absolute bottom-3 right-3 z-10 flex items-center gap-1 bg-[#f6f0df] px-1.5 py-0.5 shadow-sm">
+                      <Star className="h-2.5 w-2.5 fill-[#bf574f] text-[#bf574f]" />
+                      <span className="font-ticket text-[10px] font-bold text-[#342821]">
+                        {r.communityRating.toFixed(1)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-0.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate font-display text-sm font-bold text-[#342821] group-hover:text-[#bf574f]">
+                      {r.title}
+                    </span>
+                    <span className="shrink-0 font-ticket text-[10px] text-[#7d6b5c]">{r.year}</span>
+                  </div>
+                  <p className="truncate font-ticket text-[10px] text-[#7d6b5c]">{reason}</p>
                 </div>
               </Link>
             ))}
