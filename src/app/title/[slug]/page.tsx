@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  Bookmark,
   BookOpen,
   Check,
+  CheckCircle2,
   Edit3,
   Heart,
   Layers,
@@ -412,6 +414,38 @@ export default function TitleDetailPage() {
                 <Plus className="h-3.5 w-3.5" /> My Lists
               </button>
             </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setStatus(item.id, item.status === "watchlist" ? "archive" : "watchlist")
+                }
+                className={`flex w-full items-center justify-center gap-1.5 py-2 text-xs font-bold transition-colors ${
+                  item.status === "watchlist"
+                    ? "bg-[#342821] text-[#eae1c9]"
+                    : "border border-[#5c4b3f]/30 bg-[#eae1c9] text-[#342821] hover:border-[#bf574f]"
+                }`}
+              >
+                <Bookmark className={`h-3.5 w-3.5 ${item.status === "watchlist" ? "fill-current" : ""}`} />
+                Watchlist
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setStatus(item.id, item.status === "completed" ? "archive" : "completed")
+                }
+                className={`flex w-full items-center justify-center gap-1.5 py-2 text-xs font-bold transition-colors ${
+                  item.status === "completed"
+                    ? "bg-[#3f7d7e] text-[#f6f0df]"
+                    : "border border-[#5c4b3f]/30 bg-[#eae1c9] text-[#342821] hover:border-[#bf574f]"
+                }`}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Completed
+              </button>
+            </div>
+
             {listPickerOpen && (
               <div className="mt-2 space-y-1 border border-[#5c4b3f]/25 bg-[#eae1c9] p-2">
                 {lists.map((l) => {
