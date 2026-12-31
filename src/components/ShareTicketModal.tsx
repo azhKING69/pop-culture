@@ -665,7 +665,7 @@ export function ShareTicketModal({
                 <input
                   value={handle}
                   onChange={(e) => saveHandle(e.target.value)}
-                  placeholder="@zizzyesque"
+                  placeholder="@yourhandle"
                   className="h-9 w-full border border-[#5c4b3f]/35 bg-[#f6f0df] px-3 font-ticket text-xs text-[#342821] placeholder-[#9e8e7e] focus:border-[#bf574f] focus:outline-none"
                 />
               </label>
