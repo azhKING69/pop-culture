@@ -422,28 +422,36 @@ export default function TitleDetailPage() {
   return (
     <div className="space-y-5 animate-fade-up sm:space-y-8">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-row items-center justify-between gap-2 sm:gap-3">
         <Link
           href={backHref}
-          className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
+          className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#3f7d7e] hover:text-[#bf574f] sm:text-xs sm:tracking-[0.08em]"
         >
-          <ArrowLeft className="h-4 w-4" /> {backLabel}
+          <ArrowLeft className="h-4 w-4 shrink-0" />
+          <span className="truncate">{backLabel}</span>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={openEditModal}
-            className="inline-flex items-center gap-1.5 border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-1.5 text-xs font-bold text-[#342821] hover:border-[#bf574f]"
+            aria-label="Edit"
+            title="Edit"
+            className="inline-flex h-8 w-8 items-center justify-center gap-1.5 border border-[#5c4b3f]/30 bg-[#f6f0df] text-xs font-bold text-[#342821] hover:border-[#bf574f] sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
           >
-            <Edit3 className="h-3.5 w-3.5" /> Edit
+            <Edit3 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Edit</span>
           </button>
           <button
             type="button"
             onClick={handleDelete}
-            className="inline-flex items-center gap-1.5 border border-[#bf574f] px-3 py-1.5 text-xs font-bold text-[#bf574f] hover:bg-[#bf574f] hover:text-[#f6f0df]"
+            aria-label={isFromWatchlist ? `Remove from ${STATUS_META[watchlistTab].label}` : "Remove"}
+            title={isFromWatchlist ? `Remove from ${STATUS_META[watchlistTab].label}` : "Remove"}
+            className="inline-flex h-8 w-8 items-center justify-center gap-1.5 border border-[#bf574f] text-xs font-bold text-[#bf574f] hover:bg-[#bf574f] hover:text-[#f6f0df] sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            {isFromWatchlist ? `Remove from ${STATUS_META[watchlistTab].label}` : "Remove"}
+            <span className="hidden sm:inline">
+              {isFromWatchlist ? `Remove from ${STATUS_META[watchlistTab].label}` : "Remove"}
+            </span>
           </button>
         </div>
       </div>
@@ -451,7 +459,7 @@ export default function TitleDetailPage() {
       {/* Main Detail Card */}
       <section className="retro-card grid grid-cols-1 gap-5 p-4 sm:gap-8 sm:p-8 lg:grid-cols-[260px_1fr]">
         <div className="space-y-3 sm:space-y-4">
-          <div className="mx-auto max-w-[172px] sm:max-w-[240px] lg:max-w-none">
+          <div className="mx-auto max-w-[232px] sm:max-w-[240px] lg:max-w-none">
             <CinemaPoster item={item} size="lg" />
           </div>
 
@@ -611,7 +619,7 @@ export default function TitleDetailPage() {
             )}
           </div>
 
-          <div className="flex flex-wrap gap-x-6 gap-y-2 border-y border-dashed border-[#5c4b3f]/35 py-3 text-xs">
+          <div className="flex flex-wrap gap-x-4 gap-y-2 border-y border-dashed border-[#5c4b3f]/35 py-3 text-[11px] sm:gap-x-6 sm:text-xs">
             <div>
               <span className="block font-ticket text-[9px] uppercase text-[#7d6b5c]">
                 {item.type === "series" ? "Creator" : "Director"}
