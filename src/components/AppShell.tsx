@@ -100,10 +100,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="fixed inset-0 z-10 flex flex-col overflow-hidden bg-[#eae1c9] text-[#342821] lg:static lg:inset-auto lg:min-h-screen lg:overflow-visible">
-      {/* Solid cream top strip (clears iOS status bar & stops scroll blur on ALL pages) */}
+      {/* Solid cream top strip (clears iOS status bar blur consistently on ALL pages) */}
       <div
         aria-hidden="true"
-        className="h-[env(safe-area-inset-top)] shrink-0 bg-[#eae1c9] lg:hidden"
+        className="h-[calc(env(safe-area-inset-top)+0.75rem)] shrink-0 bg-[#eae1c9] lg:hidden"
       />
 
       {/* Cream Retro Header with Split Nav & Huge Centered Wordmark (No Logo) */}

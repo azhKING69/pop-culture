@@ -286,8 +286,8 @@ body,
 
 @keyframes retroFadeUp {
   from {
-    opacity: 0.45;
-    transform: translate3d(0, 6px, 0);
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
   }
   to {
     opacity: 1;
@@ -296,7 +296,7 @@ body,
 }
 
 .animate-fade-up {
-  animation: retroFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: retroFadeUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   will-change: transform, opacity;
 }
 
@@ -311,8 +311,8 @@ body,
 
 @keyframes modalPanelIn {
   from {
-    opacity: 0.2;
-    transform: translate3d(0, 12px, 0) scale(0.965);
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.94);
   }
   to {
     opacity: 1;
@@ -321,11 +321,11 @@ body,
 }
 
 .modal-backdrop-enter {
-  animation: modalBackdropIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalBackdropIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .modal-panel-enter {
-  animation: modalPanelIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalPanelIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
@@ -333,13 +333,13 @@ body,
 .fixed.inset-0[class*="z-[65]"],
 .fixed.inset-0[class*="z-[70]"],
 .fixed.inset-0[class*="z-[80]"] {
-  animation: modalBackdropIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalBackdropIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .fixed.inset-0[class*="z-[65]"] > div,
 .fixed.inset-0[class*="z-[70]"] > div,
 .fixed.inset-0[class*="z-[80]"] > div {
-  animation: modalPanelIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalPanelIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
@@ -463,12 +463,10 @@ body,
 @keyframes cwTextInNext {
   from {
     opacity: 0;
-    filter: blur(4px);
-    transform: translate3d(18px, 0, 0);
+    transform: translate3d(22px, 0, 0);
   }
   to {
     opacity: 1;
-    filter: blur(0);
     transform: translate3d(0, 0, 0);
   }
 }
@@ -476,12 +474,10 @@ body,
 @keyframes cwTextInPrev {
   from {
     opacity: 0;
-    filter: blur(4px);
-    transform: translate3d(-18px, 0, 0);
+    transform: translate3d(-22px, 0, 0);
   }
   to {
     opacity: 1;
-    filter: blur(0);
     transform: translate3d(0, 0, 0);
   }
 }
