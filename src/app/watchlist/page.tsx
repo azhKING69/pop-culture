@@ -452,7 +452,7 @@ function WatchlistContent() {
 
                   <div
                     className={`min-w-0 flex-1 ${
-                      item.type === "movie"
+                      item.type === "movie" || (item.type === "series" && activeTab === "watching")
                         ? "flex flex-col justify-between gap-2 self-stretch sm:block sm:space-y-1 sm:self-auto"
                         : "space-y-1"
                     }`}
@@ -491,7 +491,11 @@ function WatchlistContent() {
                       )}
 
                       {progress && item.type === "series" && (
-                        <div className="max-w-sm pt-1">
+                        <div
+                          className={`max-w-sm pt-1 ${
+                            activeTab === "watching" ? "hidden sm:block" : ""
+                          }`}
+                        >
                           <div className="flex items-center justify-between font-ticket text-[10px] font-semibold text-[#5c4b3f]">
                             <span>
                               {progress.watched}/{progress.total} episodes
@@ -508,8 +512,8 @@ function WatchlistContent() {
                       )}
                     </div>
 
-                    {/* Mobile inline actions for Movies (no redundant status dropdown!) */}
-                    {item.type === "movie" && (
+                    {/* Mobile inline actions for Movies & Watching Series (no redundant status dropdown!) */}
+                    {(item.type === "movie" || (item.type === "series" && activeTab === "watching")) && (
                       <div
                         onClick={(e) => e.stopPropagation()}
                         className="flex flex-nowrap items-center justify-between gap-2 pt-0.5 sm:hidden"
@@ -567,10 +571,30 @@ function WatchlistContent() {
                   </div>
                 </div>
 
+                {/* Mobile Watching Series: ultra-compact single-row progress bar below poster */}
+                {progress && item.type === "series" && activeTab === "watching" && (
+                  <div className="flex items-center gap-2 border-t border-dashed border-[#5c4b3f]/20 pt-2 sm:hidden">
+                    <span className="shrink-0 font-ticket text-[10px] font-semibold text-[#5c4b3f]">
+                      {progress.watched}/{progress.total}
+                    </span>
+                    <div className="h-1.5 min-w-0 flex-1 bg-[#ded2b4]">
+                      <div
+                        className="h-full bg-[#3f7d7e] transition-all duration-300"
+                        style={{ width: `${progress.percent}%` }}
+                      />
+                    </div>
+                    <span className="shrink-0 font-ticket text-[10px] font-bold text-[#3f7d7e]">
+                      {progress.percent}%
+                    </span>
+                  </div>
+                )}
+
                 <div
                   onClick={(e) => e.stopPropagation()}
                   className={`shrink-0 flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#5c4b3f]/20 pt-2 sm:flex sm:flex-col sm:items-end sm:border-t-0 sm:pt-0 ${
-                    item.type === "movie" ? "hidden" : "flex"
+                    item.type === "movie" || (item.type === "series" && activeTab === "watching")
+                      ? "hidden"
+                      : "flex"
                   }`}
                 >
                   <div className="flex items-center gap-1 font-ticket text-[11px] font-bold text-[#bf574f] sm:text-xs">
