@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
   Edit3,
   Heart,
   Layers,
+  Loader2,
   Minus,
   Plus,
   RotateCcw,
@@ -115,6 +116,42 @@ export default function TitleDetailPage() {
   const [editSynopsis, setEditSynopsis] = useState("");
   const [editPosterUrl, setEditPosterUrl] = useState("");
   const [editTags, setEditTags] = useState("");
+  const [loadingEpisodes, setLoadingEpisodes] = useState(false);
+  const fetchedEpIdsRef = useRef<Set<string>>(new Set());
+
+  // Lazy-load TMDB seasons & episodes on-demand for bulk-imported series
+  useEffect(() => {
+    if (!item || item.type !== "series") return;
+    if (Array.isArray(item.seasons) && item.seasons.length > 0) return;
+    if (fetchedEpIdsRef.current.has(item.id)) return;
+    fetchedEpIdsRef.current.add(item.id);
+
+    let cancelled = false;
+    setLoadingEpisodes(true);
+    const params = new URLSearchParams({
+      title: item.title,
+      year: String(item.year),
+    });
+    if (item.externalId) params.set("externalId", item.externalId);
+
+    fetch(`/api/tmdb/episodes?${params.toString()}`)
+      .then((r) => r.json())
+      .then((data: { seasons?: typeof item.seasons }) => {
+        if (!cancelled && Array.isArray(data.seasons) && data.seasons.length > 0) {
+          updateMedia(item.id, { seasons: data.seasons });
+        }
+      })
+      .catch(() => {
+        // leave empty cleanly; user can still add seasons manually
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingEpisodes(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [item, updateMedia]);
 
   const itemDiary = useMemo(() => {
     if (!item) return [];
@@ -475,6 +512,12 @@ export default function TitleDetailPage() {
           </div>
 
           <div className="space-y-4">
+            {loadingEpisodes && (!item.seasons || item.seasons.length === 0) && (
+              <div className="flex items-center gap-2 border border-dashed border-[#5c4b3f]/35 bg-[#eae1c9] px-4 py-5 text-xs text-[#5c4b3f]">
+                <Loader2 className="h-4 w-4 animate-spin text-[#3f7d7e]" />
+                <span>Loading seasons &amp; episodes from TMDB...</span>
+              </div>
+            )}
             {(item.seasons || []).map((season) => {
               const sWatched = season.episodes.filter((e) => e.watched).length;
               const sPct =
