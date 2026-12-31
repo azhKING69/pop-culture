@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, CheckCircle2, Loader2, Play, Plus, Search, Sparkles, Star, Trash2, X } from "lucide-react";
+import { Check, CheckCircle2, Dices, Loader2, Play, Plus, Search, Sparkles, Star, Trash2, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { STATUS_META, type MediaType, type WatchStatus } from "@/types/media";
 import { formatRuntime, getSeriesProgress } from "@/lib/format";
@@ -11,6 +11,7 @@ import { resolvePosterUrl } from "@/lib/poster-url";
 import { consumeScroll, replaceUrlQuietly, saveScroll } from "@/lib/nav-state";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { RetroSelect } from "@/components/RetroSelect";
+import { PickForMeModal } from "@/components/PickForMeModal";
 
 const TABS: WatchStatus[] = ["watchlist", "watching", "completed", "on_hold", "dropped"];
 
@@ -66,6 +67,7 @@ function WatchlistContent() {
 
   // Watchlist-specific Add Modal (default: From Archive, slider toggle -> Search TMDB)
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickForMeOpen, setPickForMeOpen] = useState(false);
   const [useTmdb, setUseTmdb] = useState(false);
   const [query, setQuery] = useState("");
   const [tmdbHits, setTmdbHits] = useState<TmdbHit[]>([]);
@@ -234,13 +236,23 @@ function WatchlistContent() {
             Watchlist
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={() => setPickerOpen(true)}
-          className="ribbon-btn ribbon-btn-red self-start"
-        >
-          <Plus className="h-3.5 w-3.5" /> Add to {STATUS_META[activeTab].label}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <button
+            type="button"
+            disabled={tabItems.length === 0}
+            onClick={() => setPickForMeOpen(true)}
+            className="inline-flex h-10 items-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] px-3.5 text-xs font-bold text-[#342821] transition-colors hover:border-[#bf574f] hover:text-[#bf574f] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Dices className="h-4 w-4" /> Pick for Me
+          </button>
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="ribbon-btn ribbon-btn-red"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add to {STATUS_META[activeTab].label}
+          </button>
+        </div>
       </div>
 
       {/* Ribbon Tabs */}
@@ -675,6 +687,26 @@ function WatchlistContent() {
           </div>
         </div>
       )}
+
+      <PickForMeModal
+        open={pickForMeOpen}
+        onClose={() => setPickForMeOpen(false)}
+        candidates={tabItems}
+        sourceLabel={STATUS_META[activeTab].label}
+        filterSummary={
+          typeFilter === "all"
+            ? []
+            : [typeFilter === "movie" ? "Movies" : "Series"]
+        }
+        detailHrefBuilder={(it) =>
+          `/title/${it.slug}?from=watchlist&tab=${activeTab}${
+            typeFilter !== "all" ? `&type=${typeFilter}` : ""
+          }`
+        }
+        onBeforeNavigate={() => saveScroll(currentUrl)}
+        defaultUnwatchedOnly={activeTab !== "completed"}
+        allowEditorsToggle
+      />
     </div>
   );
 }

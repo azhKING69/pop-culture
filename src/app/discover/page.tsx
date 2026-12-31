@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Grid3X3, Heart, List, Plus, Search, Star, X } from "lucide-react";
+import { Dices, Grid3X3, Heart, List, Plus, Search, Sparkles, Star, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import type { WatchStatus } from "@/types/media";
 import { formatRuntime, getDecade } from "@/lib/format";
@@ -18,6 +18,7 @@ import {
 } from "@/lib/nav-state";
 import { MediaCard } from "@/components/MediaCard";
 import { RetroSelect } from "@/components/RetroSelect";
+import { PickForMeModal } from "@/components/PickForMeModal";
 
 type SortKey = "rating" | "year" | "title" | "added" | "runtime";
 
@@ -87,6 +88,7 @@ function buildDiscoverUrl(params: {
   language: string;
   provider: string;
   fav: boolean;
+  editors: boolean;
   sort: SortKey;
   view: "grid" | "table";
 }): string {
@@ -99,6 +101,7 @@ function buildDiscoverUrl(params: {
   if (params.language !== "all") sp.set("lang", params.language);
   if (params.provider !== "all") sp.set("provider", params.provider);
   if (params.fav) sp.set("fav", "1");
+  if (params.editors) sp.set("editors", "1");
   if (params.sort !== "year") sp.set("sort", params.sort);
   if (params.view !== "grid") sp.set("view", params.view);
   return `/discover?${sp.toString()}`;
@@ -107,7 +110,7 @@ function buildDiscoverUrl(params: {
 function DiscoverContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { items, settings, toggleFavorite, setAddModalOpen } = useArchive();
+  const { items, editorLists, settings, toggleFavorite, setAddModalOpen } = useArchive();
 
   const typeParam = searchParams.get("type");
   const initialType: "movie" | "series" =
@@ -123,6 +126,7 @@ function DiscoverContent() {
   const rawProvider = searchParams.get("provider") || "all";
   const initialProvider = rawProvider === "all" ? "all" : normalizeProviderName(rawProvider);
   const initialFav = searchParams.get("fav") === "1";
+  const initialEditors = searchParams.get("editors") === "1";
   const rawSort = searchParams.get("sort") || "year";
   const initialSort: SortKey = VALID_SORTS.has(rawSort) ? (rawSort as SortKey) : "year";
   const initialView: "grid" | "table" = searchParams.get("view") === "table" ? "table" : "grid";
@@ -136,12 +140,24 @@ function DiscoverContent() {
   const [decadeFilter, setDecadeFilter] = useState<string>(initialDecade);
   const [languageFilter, setLanguageFilter] = useState<string>(initialLanguage);
   const [favoritesOnly, setFavoritesOnly] = useState(initialFav);
+  const [editorsOnly, setEditorsOnly] = useState(initialEditors);
   const [sortBy, setSortBy] = useState<SortKey>(initialSort);
   const [viewMode, setViewMode] = useState<"grid" | "table">(initialView);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [pickOpen, setPickOpen] = useState(false);
   const restoredScrollRef = useRef(false);
   const skipNextResetRef = useRef(true);
   const didMountSyncRef = useRef(false);
+
+  const editorFavoriteIds = useMemo(() => {
+    const favList = editorLists.find((l) => l.id === "favorites" || l.locked);
+    if (favList && favList.itemIds.length > 0) return new Set(favList.itemIds);
+    const all = new Set<string>();
+    for (const l of editorLists) {
+      for (const id of l.itemIds || []) all.add(id);
+    }
+    return all;
+  }, [editorLists]);
 
   const currentUrl = useMemo(
     () =>
@@ -154,10 +170,11 @@ function DiscoverContent() {
         language: languageFilter,
         provider: providerFilter,
         fav: favoritesOnly,
+        editors: editorsOnly,
         sort: sortBy,
         view: viewMode,
       }),
-    [typeFilter, query, statusFilter, genreFilter, decadeFilter, languageFilter, providerFilter, favoritesOnly, sortBy, viewMode]
+    [typeFilter, query, statusFilter, genreFilter, decadeFilter, languageFilter, providerFilter, favoritesOnly, editorsOnly, sortBy, viewMode]
   );
 
   // Restore saved visibleCount on mount FIRST, then sync URL & nav state on subsequent changes
@@ -336,6 +353,7 @@ function DiscoverContent() {
           if (!list.includes(providerFilter)) return false;
         }
         if (favoritesOnly && !it.favorite) return false;
+        if (editorsOnly && !editorFavoriteIds.has(it.id)) return false;
         if (q) {
           const hay = [
             it.title,
@@ -378,6 +396,8 @@ function DiscoverContent() {
     providerFilter,
     providerMap,
     favoritesOnly,
+    editorsOnly,
+    editorFavoriteIds,
     sortBy,
   ]);
 
@@ -387,7 +407,7 @@ function DiscoverContent() {
       return;
     }
     setVisibleCount(PAGE_SIZE);
-  }, [query, typeFilter, statusFilter, genreFilter, decadeFilter, languageFilter, providerFilter, favoritesOnly, sortBy]);
+  }, [query, typeFilter, statusFilter, genreFilter, decadeFilter, languageFilter, providerFilter, favoritesOnly, editorsOnly, sortBy]);
 
   // Restore scroll position cleanly once filtered results are mounted
   useEffect(() => {
@@ -419,9 +439,23 @@ function DiscoverContent() {
     setLanguageFilter("all");
     setProviderFilter("all");
     setFavoritesOnly(false);
+    setEditorsOnly(false);
     setVisibleCount(PAGE_SIZE);
     clearNavState(DISCOVER_STATE_KEY);
   };
+
+  const activeFilterSummary = useMemo(() => {
+    const out: string[] = [];
+    if (query.trim()) out.push(`"${query.trim()}"`);
+    if (statusFilter !== "all") out.push(statusFilter);
+    if (genreFilter !== "all") out.push(genreFilter);
+    if (decadeFilter !== "all") out.push(decadeFilter);
+    if (languageFilter !== "all") out.push(languageFilter);
+    if (providerFilter !== "all") out.push(providerFilter);
+    if (favoritesOnly) out.push("Favorites");
+    if (editorsOnly) out.push("Editor's");
+    return out;
+  }, [query, statusFilter, genreFilter, decadeFilter, languageFilter, providerFilter, favoritesOnly, editorsOnly]);
 
   return (
     <div className="space-y-6 animate-fade-up">
@@ -433,7 +467,15 @@ function DiscoverContent() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={filtered.length === 0}
+            onClick={() => setPickOpen(true)}
+            className="inline-flex h-10 items-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] px-3.5 text-xs font-bold text-[#342821] transition-colors hover:border-[#bf574f] hover:text-[#bf574f] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Dices className="h-4 w-4" /> Pick for Me
+          </button>
           <div className="flex h-10 border border-[#5c4b3f]/30 bg-[#f6f0df]">
             <button
               type="button"
@@ -522,11 +564,11 @@ function DiscoverContent() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2.5 border-t border-dashed border-[#5c4b3f]/25 pt-3.5">
+        <div className="flex flex-wrap items-center justify-center gap-2 border-t border-dashed border-[#5c4b3f]/25 pt-3.5">
           <RetroSelect
             value={statusFilter}
             onChange={(v) => setStatusFilter(v as "all" | WatchStatus)}
-            className="w-[148px]"
+            className="w-[136px]"
             ariaLabel="Filter by status"
             options={[
               { value: "all", label: "All Statuses" },
@@ -542,7 +584,7 @@ function DiscoverContent() {
           <RetroSelect
             value={genreFilter}
             onChange={setGenreFilter}
-            className="w-[148px]"
+            className="w-[134px]"
             ariaLabel="Filter by genre"
             options={[
               { value: "all", label: "All Genres" },
@@ -553,7 +595,7 @@ function DiscoverContent() {
           <RetroSelect
             value={decadeFilter}
             onChange={setDecadeFilter}
-            className="w-[148px]"
+            className="w-[136px]"
             ariaLabel="Filter by decade"
             options={[
               { value: "all", label: "All Decades" },
@@ -564,7 +606,7 @@ function DiscoverContent() {
           <RetroSelect
             value={languageFilter}
             onChange={setLanguageFilter}
-            className="w-[158px]"
+            className="w-[146px]"
             ariaLabel="Filter by language"
             options={[
               { value: "all", label: "All Languages" },
@@ -575,7 +617,7 @@ function DiscoverContent() {
           <RetroSelect
             value={providerFilter}
             onChange={setProviderFilter}
-            className="w-[172px]"
+            className="w-[162px]"
             ariaLabel="Filter by streaming platform"
             options={[
               {
@@ -589,7 +631,7 @@ function DiscoverContent() {
           <button
             type="button"
             onClick={() => setFavoritesOnly((f) => !f)}
-            className={`inline-flex h-9 items-center justify-center gap-1.5 px-4 text-xs font-bold leading-none transition-colors ${
+            className={`inline-flex h-9 items-center justify-center gap-1.5 px-3.5 text-xs font-bold leading-none transition-colors ${
               favoritesOnly
                 ? "border border-[#bf574f] bg-[#bf574f] text-[#f6f0df]"
                 : "border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f] hover:border-[#bf574f] hover:text-[#bf574f]"
@@ -599,13 +641,27 @@ function DiscoverContent() {
             <span>Favorites</span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => setEditorsOnly((e) => !e)}
+            className={`inline-flex h-9 items-center justify-center gap-1.5 px-3.5 text-xs font-bold leading-none transition-colors ${
+              editorsOnly
+                ? "border border-[#342821] bg-[#342821] text-[#eae1c9]"
+                : "border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f] hover:border-[#342821] hover:text-[#342821]"
+            }`}
+          >
+            <Sparkles className={`h-3.5 w-3.5 ${editorsOnly ? "text-[#62a5a6]" : ""}`} />
+            <span>Editor&apos;s</span>
+          </button>
+
           {(query ||
             statusFilter !== "all" ||
             genreFilter !== "all" ||
             decadeFilter !== "all" ||
             languageFilter !== "all" ||
             providerFilter !== "all" ||
-            favoritesOnly) && (
+            favoritesOnly ||
+            editorsOnly) && (
             <button
               type="button"
               onClick={clearFilters}
@@ -777,6 +833,26 @@ function DiscoverContent() {
           )}
         </div>
       )}
+
+      <PickForMeModal
+        open={pickOpen}
+        onClose={() => setPickOpen(false)}
+        candidates={filtered}
+        sourceLabel={typeFilter === "movie" ? "Movies" : "Series"}
+        filterSummary={activeFilterSummary}
+        providerMap={providerMap}
+        detailHrefBuilder={(it) => `/title/${it.slug}?from=archive&type=${typeFilter}`}
+        onBeforeNavigate={() => {
+          saveScroll(currentUrl);
+          saveLastArchiveUrl(currentUrl);
+          saveNavState<DiscoverSavedState>(DISCOVER_STATE_KEY, {
+            url: currentUrl,
+            visibleCount,
+          });
+        }}
+        defaultUnwatchedOnly={statusFilter !== "completed"}
+        allowEditorsToggle={!editorsOnly}
+      />
     </div>
   );
 }
