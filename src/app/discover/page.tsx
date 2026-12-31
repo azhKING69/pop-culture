@@ -729,16 +729,16 @@ function DiscoverContent() {
       ) : (
         <div className="space-y-5">
           <div className="retro-card overflow-x-auto">
-            <table className="w-full min-w-[680px] border-collapse text-left">
+            <table className="w-full border-collapse text-left sm:min-w-[680px]">
               <thead className="bg-[#3f7d7e] text-[#f6f0df]">
-                <tr className="font-ticket text-[10px] uppercase tracking-[0.14em]">
-                  <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Year</th>
-                  <th className="px-4 py-3">Director / Creator</th>
-                  <th className="px-4 py-3">Runtime</th>
-                  <th className="px-4 py-3 text-right">Rating</th>
-                  <th className="px-4 py-3 text-right">Fav</th>
+                <tr className="font-ticket text-[10px] uppercase tracking-[0.12em] sm:tracking-[0.14em]">
+                  <th className="px-3 py-2.5 sm:px-4 sm:py-3">Title</th>
+                  <th className="hidden px-4 py-3 sm:table-cell">Type</th>
+                  <th className="w-16 px-2 py-2.5 text-center sm:w-auto sm:px-4 sm:py-3 sm:text-left">Year</th>
+                  <th className="hidden px-4 py-3 sm:table-cell">Director / Creator</th>
+                  <th className="hidden px-4 py-3 sm:table-cell">Runtime</th>
+                  <th className="w-16 px-3 py-2.5 text-right sm:w-auto sm:px-4 sm:py-3">Rating</th>
+                  <th className="hidden px-4 py-3 text-right sm:table-cell">Fav</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-dashed divide-[#5c4b3f]/25 text-sm">
@@ -761,7 +761,7 @@ function DiscoverContent() {
                       }}
                       className="group cursor-pointer transition-colors hover:bg-[#eae1c9]/65"
                     >
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2.5 sm:px-4 sm:py-3">
                         <Link
                           href={`/title/${item.slug}?from=archive&type=${typeFilter}`}
                           onClick={(e) => {
@@ -773,22 +773,22 @@ function DiscoverContent() {
                               visibleCount,
                             });
                           }}
-                          className="font-display text-base font-bold text-[#342821] group-hover:text-[#bf574f]"
+                          className="font-display text-sm font-bold leading-snug text-[#342821] group-hover:text-[#bf574f] sm:text-base"
                         >
                           {item.title}
                         </Link>
                       </td>
-                      <td className="px-4 py-3 font-ticket text-[11px] uppercase text-[#5c4b3f]">
+                      <td className="hidden px-4 py-3 font-ticket text-[11px] uppercase text-[#5c4b3f] sm:table-cell">
                         {item.type}
                       </td>
-                      <td className="px-4 py-3 font-ticket text-xs text-[#5c4b3f]">{item.year}</td>
-                      <td className="px-4 py-3 text-xs text-[#5c4b3f]">{item.director}</td>
-                      <td className="px-4 py-3 font-ticket text-xs text-[#5c4b3f]">
+                      <td className="px-2 py-2.5 text-center font-ticket text-[11px] text-[#5c4b3f] sm:px-4 sm:py-3 sm:text-left sm:text-xs">{item.year}</td>
+                      <td className="hidden px-4 py-3 text-xs text-[#5c4b3f] sm:table-cell">{item.director}</td>
+                      <td className="hidden px-4 py-3 font-ticket text-xs text-[#5c4b3f] sm:table-cell">
                         {item.type === "series"
                           ? `${item.seasons?.length || 1}S`
                           : formatRuntime(item.runtimeMinutes)}
                       </td>
-                      <td className="px-4 py-3 text-right font-ticket text-xs font-bold text-[#342821]">
+                      <td className="px-3 py-2.5 text-right font-ticket text-[11px] font-bold text-[#342821] sm:px-4 sm:py-3 sm:text-xs">
                         {shownRating ? (
                           <span className="inline-flex items-center gap-1">
                             <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
@@ -798,7 +798,7 @@ function DiscoverContent() {
                           <span className="text-[#9e8e7e]">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="hidden px-4 py-3 text-right sm:table-cell">
                         <button
                           type="button"
                           onClick={(e) => {
