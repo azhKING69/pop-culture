@@ -98,11 +98,18 @@ export async function POST(req: NextRequest) {
           itemCount?: number;
           franchiseCount?: number;
           editorListCount?: number;
+          removedIds?: string[];
         })
       : {};
 
     const prevVersion = Number(metaData.version) || CATALOG_VERSION;
     const prevChunkCount = Math.max(0, Number(metaData.chunkCount) || 0);
+    const mergedRemovedIds = Array.from(
+      new Set([
+        ...(Array.isArray(metaData.removedIds) ? metaData.removedIds : []),
+        ...Array.from(removedIds),
+      ])
+    ).filter((id) => !upsertedRaw.some((it) => it.id === id));
 
     // Load existing chunks once to apply diff cleanly & write only changed chunks
     const existingChunkSnaps = await Promise.all(
@@ -193,6 +200,7 @@ export async function POST(req: NextRequest) {
       itemCount: finalItems.length,
       franchiseCount: finalFranchiseCount,
       editorListCount: finalEditorCount,
+      ...(mergedRemovedIds.length > 0 ? { removedIds: mergedRemovedIds } : {}),
       updatedAt: now,
     });
     writtenDocs += 1;

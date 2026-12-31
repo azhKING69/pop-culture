@@ -37,5 +37,10 @@ export function getAdminDb(): Firestore | null {
           });
   }
   adminDb = getFirestore(adminApp);
+  try {
+    adminDb.settings({ ignoreUndefinedProperties: true });
+  } catch {
+    // settings may already be locked on hot-reload
+  }
   return adminDb;
 }

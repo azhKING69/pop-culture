@@ -1,5 +1,21 @@
 import type { CustomList, MediaItem } from "@/types/media";
 
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((v) => stripUndefinedDeep(v)) as unknown as T;
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 /**
  * Strips all personal user data from a single media item so published catalog
  * entries always stay clean (Archive only, no ratings/favorites/progress/notes).
@@ -24,9 +40,8 @@ export function sanitizeCatalogItem(it: MediaItem): MediaItem {
       }))
     : undefined;
 
-  return {
+  const base: MediaItem = {
     ...it,
-    posterUrl,
     status: "archive",
     userRating: null,
     favorite: false,
@@ -34,8 +49,21 @@ export function sanitizeCatalogItem(it: MediaItem): MediaItem {
     watchedDate: null,
     review: "",
     personalNotes: "",
-    ...(cleanSeasons ? { seasons: cleanSeasons } : {}),
   };
+
+  if (posterUrl) {
+    base.posterUrl = posterUrl;
+  } else {
+    delete base.posterUrl;
+  }
+
+  if (cleanSeasons) {
+    base.seasons = cleanSeasons;
+  } else {
+    delete base.seasons;
+  }
+
+  return stripUndefinedDeep(base);
 }
 
 export function sanitizeListArray(
