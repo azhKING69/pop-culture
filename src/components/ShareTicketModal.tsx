@@ -232,7 +232,7 @@ export function ShareTicketModal({
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[#bf574f]" />
             <span className="font-brand text-xs font-black uppercase tracking-[0.08em] text-[#342821]">
-              {isSingle ? "Share Screening Ticket (4:5)" : "Share Story Card (9:16)"}
+              {isSingle ? "Share Screening Ticket" : "Share Story Card"}
             </span>
           </div>
           <button
@@ -336,12 +336,6 @@ export function ShareTicketModal({
                   className="h-9 w-full border border-[#5c4b3f]/35 bg-[#f6f0df] px-3 font-ticket text-xs text-[#342821] placeholder-[#9e8e7e] focus:border-[#bf574f] focus:outline-none"
                 />
               </label>
-
-              <p className="text-xs leading-relaxed text-[#5c4b3f]">
-                {isSingle
-                  ? "Crisp 1080×1350 PNG — ready for Instagram posts, Stories, or X."
-                  : "Crisp 1080×1920 Story PNG — sized natively for Instagram Stories."}
-              </p>
             </div>
 
             <div className="space-y-2 border-t border-dashed border-[#5c4b3f]/35 pt-4">
