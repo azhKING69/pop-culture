@@ -6,8 +6,7 @@ import { useArchive } from "@/context/ArchiveContext";
 import type { ArchiveSnapshot } from "@/types/media";
 
 export default function SettingsPage() {
-  const { items, diary, lists, exportJson, importJson, resetArchive, notify } =
-    useArchive();
+  const { exportJson, importJson, resetArchive, notify } = useArchive();
   const jsonInputRef = useRef<HTMLInputElement>(null);
 
   const handleJsonUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -34,16 +33,9 @@ export default function SettingsPage() {
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <section className="retro-card flex flex-col justify-between space-y-4 p-6">
-            <div className="space-y-2">
-              <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">
-                JSON Backup
-              </h2>
-              <p className="text-sm text-[#5c4b3f]">
-                Storing <strong>{items.length}</strong> titles,{" "}
-                <strong>{diary.length}</strong> diary logs, and{" "}
-                <strong>{lists.length}</strong> franchises locally.
-              </p>
-            </div>
+            <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">
+              JSON Backup
+            </h2>
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
@@ -71,13 +63,17 @@ export default function SettingsPage() {
 
           <section className="flex flex-col justify-between space-y-4 border-2 border-dashed border-[#bf574f] bg-[#f6f0df] p-6">
             <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">
-              Reset
+              Reset Personal Data
             </h2>
             <div>
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm("Reset all local data back to defaults?")) {
+                  if (
+                    window.confirm(
+                      "Reset your personal Watchlist, Diary, My Lists, ratings, reviews, and episode progress? Archive, Franchises, and Editor's stay intact."
+                    )
+                  ) {
                     resetArchive();
                   }
                 }}

@@ -949,12 +949,32 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
   }, [notify]);
 
   const resetArchive = useCallback(() => {
-    setItems(SEED_ITEMS);
-    setDiary(SEED_DIARY);
-    setLists(SEED_LISTS);
+    const now = new Date().toISOString();
+    setItems((prev) =>
+      prev.map((it) => ({
+        ...it,
+        status: "archive",
+        userRating: null,
+        favorite: false,
+        rewatchCount: 0,
+        watchedDate: null,
+        review: "",
+        personalNotes: "",
+        seasons: it.seasons?.map((s) => ({
+          ...s,
+          episodes: s.episodes.map((ep) => ({
+            ...ep,
+            watched: false,
+            watchedDate: undefined,
+          })),
+        })),
+        updatedAt: now,
+      }))
+    );
+    setDiary([]);
     setUserLists([makeFavoritesList()]);
     setSettings(DEFAULT_SETTINGS);
-    notify("Restored curated starter archive", "brass");
+    notify("Personal data cleared — Archive, Franchises & Editor's kept", "emerald");
   }, [notify]);
 
   const getBySlug = useCallback(
