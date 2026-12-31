@@ -450,52 +450,150 @@ function WatchlistContent() {
                     <CinemaPoster item={item} size="sm" showCatalogNo={false} />
                   </Link>
 
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                      <Link
-                        href={`/title/${item.slug}?from=watchlist&tab=${activeTab}${
-                          typeFilter !== "all" ? `&type=${typeFilter}` : ""
-                        }`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          saveScroll(currentUrl);
-                        }}
-                        className="font-display text-base font-extrabold leading-tight text-[#342821] hover:text-[#bf574f] sm:text-xl"
-                      >
-                        {item.title}
-                      </Link>
-                      <span className="font-ticket text-[11px] text-[#7d6b5c] sm:text-xs">({item.year})</span>
-                      <span className="bg-[#eae1c9] px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase text-[#5c4b3f]">
-                        {item.type}
-                      </span>
+                  <div
+                    className={`min-w-0 flex-1 ${
+                      item.type === "movie"
+                        ? "flex flex-col justify-between gap-2 self-stretch sm:block sm:space-y-1 sm:self-auto"
+                        : "space-y-1"
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <Link
+                          href={`/title/${item.slug}?from=watchlist&tab=${activeTab}${
+                            typeFilter !== "all" ? `&type=${typeFilter}` : ""
+                          }`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            saveScroll(currentUrl);
+                          }}
+                          className="font-display text-base font-extrabold leading-tight text-[#342821] hover:text-[#bf574f] sm:text-xl"
+                        >
+                          {item.title}
+                        </Link>
+                        <span className="font-ticket text-[11px] text-[#7d6b5c] sm:text-xs">({item.year})</span>
+                        <span className="bg-[#eae1c9] px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase text-[#5c4b3f]">
+                          {item.type}
+                        </span>
+                        {item.type === "movie" && activeTab === "watchlist" && (
+                          <span className="inline-flex items-center gap-0.5 font-ticket text-[11px] font-bold text-[#bf574f] sm:hidden">
+                            {item.communityRating > 0 ? (
+                              <>
+                                <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
+                                {item.communityRating.toFixed(1)}
+                              </>
+                            ) : (
+                              <span className="text-[#9e8e7e]">—</span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="line-clamp-2 text-[11px] text-[#5c4b3f] sm:line-clamp-none sm:text-xs">
+                        {item.director} · {item.genres.join(" / ")} ·{" "}
+                        {item.type === "series"
+                          ? `${progress?.total || 0} episodes`
+                          : formatRuntime(item.runtimeMinutes)}
+                      </p>
+
+                      {item.personalNotes && (
+                        <p className="line-clamp-1 text-[11px] italic text-[#7d6b5c] sm:line-clamp-none sm:text-xs">
+                          {item.personalNotes}
+                        </p>
+                      )}
+
+                      {progress && item.type === "series" && (
+                        <div className="max-w-sm pt-1">
+                          <div className="flex items-center justify-between font-ticket text-[10px] font-semibold text-[#5c4b3f]">
+                            <span>
+                              {progress.watched}/{progress.total} episodes
+                            </span>
+                            <span>{progress.percent}%</span>
+                          </div>
+                          <div className="mt-1 h-1.5 w-full bg-[#ded2b4] sm:h-2">
+                            <div
+                              className="h-full bg-[#3f7d7e]"
+                              style={{ width: `${progress.percent}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
 
-                    <p className="line-clamp-2 text-[11px] text-[#5c4b3f] sm:line-clamp-none sm:text-xs">
-                      {item.director} · {item.genres.join(" / ")} ·{" "}
-                      {item.type === "series"
-                        ? `${progress?.total || 0} episodes`
-                        : formatRuntime(item.runtimeMinutes)}
-                    </p>
+                    {/* Mobile inline actions for Movies (removes dead white space beside poster) */}
+                    {item.type === "movie" && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex flex-nowrap items-center justify-between gap-1.5 pt-0.5 sm:hidden"
+                      >
+                        {activeTab !== "watchlist" && (
+                          <div className="flex shrink-0 items-center gap-1 font-ticket text-[11px] font-bold text-[#bf574f]">
+                            {item.communityRating > 0 ? (
+                              <>
+                                <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
+                                <span>{item.communityRating.toFixed(1)}</span>
+                              </>
+                            ) : (
+                              <span className="text-[#9e8e7e]">—</span>
+                            )}
+                          </div>
+                        )}
 
-                    {item.personalNotes && (
-                      <p className="line-clamp-1 text-[11px] italic text-[#7d6b5c] sm:line-clamp-none sm:text-xs">
-                        {item.personalNotes}
-                      </p>
-                    )}
+                        <div className="flex flex-nowrap items-center gap-1.5">
+                          {activeTab === "watchlist" && (
+                            <button
+                              type="button"
+                              onClick={() => setStatus(item.id, "watching")}
+                              className="inline-flex h-8 shrink-0 items-center gap-1 bg-[#3f7d7e] px-2 text-[10px] font-bold uppercase text-[#f6f0df]"
+                            >
+                              <Play className="h-3 w-3" /> Start
+                            </button>
+                          )}
 
-                    {progress && item.type === "series" && (
-                      <div className="max-w-sm pt-1">
-                        <div className="flex items-center justify-between font-ticket text-[10px] font-semibold text-[#5c4b3f]">
-                          <span>
-                            {progress.watched}/{progress.total} episodes
-                          </span>
-                          <span>{progress.percent}%</span>
-                        </div>
-                        <div className="mt-1 h-1.5 w-full bg-[#ded2b4] sm:h-2">
-                          <div
-                            className="h-full bg-[#3f7d7e]"
-                            style={{ width: `${progress.percent}%` }}
+                          {activeTab !== "completed" && (
+                            <button
+                              type="button"
+                              onClick={() => setStatus(item.id, "completed")}
+                              className="inline-flex h-8 shrink-0 items-center gap-1 bg-[#342821] px-2 text-[10px] font-bold uppercase text-[#f6f0df]"
+                            >
+                              <CheckCircle2 className="h-3 w-3" /> Done
+                            </button>
+                          )}
+
+                          <RetroSelect
+                            value={item.status}
+                            onChange={(v) => setStatus(item.id, v as WatchStatus)}
+                            size="sm"
+                            className={
+                              activeTab === "completed"
+                                ? "w-[112px] shrink-0"
+                                : "w-[96px] shrink-0"
+                            }
+                            ariaLabel={`Status for ${item.title}`}
+                            options={[
+                              { value: "archive", label: "In Archive" },
+                              ...TABS.map((s) => ({
+                                value: s,
+                                label: STATUS_META[s].label,
+                              })),
+                            ]}
                           />
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStatus(item.id, "archive");
+                              notify(
+                                `Removed "${item.title}" from ${STATUS_META[activeTab].label}`,
+                                "brass"
+                              );
+                            }}
+                            title={`Remove from ${STATUS_META[activeTab].label}`}
+                            aria-label={`Remove ${item.title} from ${STATUS_META[activeTab].label}`}
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-[#bf574f]/75 text-[#bf574f] transition-colors hover:bg-[#bf574f] hover:text-[#f6f0df]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </div>
                     )}
@@ -504,7 +602,9 @@ function WatchlistContent() {
 
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#5c4b3f]/20 pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0"
+                  className={`shrink-0 flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#5c4b3f]/20 pt-2 sm:flex sm:flex-col sm:items-end sm:border-t-0 sm:pt-0 ${
+                    item.type === "movie" ? "hidden" : "flex"
+                  }`}
                 >
                   <div className="flex items-center gap-1 font-ticket text-[11px] font-bold text-[#bf574f] sm:text-xs">
                     {item.communityRating > 0 ? (
