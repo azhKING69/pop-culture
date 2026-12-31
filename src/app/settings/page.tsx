@@ -86,7 +86,7 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <div className="mt-auto flex justify-center pt-10">
+      <div className="mt-auto flex flex-col items-center gap-2 pt-10 text-center">
         <a
           href="https://www.instagram.com/zizzyesque/"
           target="_blank"
@@ -96,6 +96,19 @@ export default function SettingsPage() {
           <span className="text-[13px] leading-none">©</span>
           <span>zizzyesque</span>
         </a>
+        <div className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-normal text-[#7d6b5c]">
+          <a
+            href="https://www.themoviedb.org/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="opacity-80 transition-opacity hover:opacity-100"
+            aria-label="TMDB"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/tmdb-logo.svg" alt="TMDB" className="h-3.5 w-auto" />
+          </a>
+          <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+        </div>
       </div>
     </div>
   );
