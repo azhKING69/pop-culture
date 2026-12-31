@@ -453,6 +453,12 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
           itemIds: l.itemIds.filter((itemId) => itemId !== id),
         }))
       );
+      setUserLists((prev) =>
+        prev.map((l) => ({
+          ...l,
+          itemIds: l.itemIds.filter((itemId) => itemId !== id),
+        }))
+      );
       if (target) notify(`Removed "${target.title}" from archive`, "crimson");
     },
     [items, notify]
