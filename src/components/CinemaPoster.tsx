@@ -52,6 +52,8 @@ export function CinemaPoster({
           <img
             src={resolvedSrc}
             alt={item.title}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover object-center"
           />
         </div>

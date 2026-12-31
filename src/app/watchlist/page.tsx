@@ -532,37 +532,50 @@ function WatchlistContent() {
                       No matching titles in your archive. Flip the switch above to search TMDB!
                     </p>
                   ) : (
-                    archiveCandidates.map((it) => {
-                      const thumb = resolvePosterUrl(it.posterUrl);
-                      return (
-                        <div
-                          key={it.id}
-                          className="flex items-center gap-3 border border-[#5c4b3f]/20 bg-[#f6f0df] p-2"
-                        >
-                          <div className="h-14 w-10 shrink-0 overflow-hidden bg-[#342821]">
-                            {thumb && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={thumb} alt={it.title} className="h-full w-full object-cover" />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate font-display text-sm font-bold text-[#342821]">
-                              {it.title}
-                            </div>
-                            <div className="font-ticket text-[10px] uppercase text-[#7d6b5c]">
-                              {it.type} · {it.year} · Currently: {STATUS_META[it.status].shortLabel}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleAddFromArchive(it.id, it.title, it.type)}
-                            className="ribbon-pill shrink-0 bg-[#3f7d7e] text-[#f6f0df] hover:bg-[#2e5d5e]"
+                    <>
+                      {archiveCandidates.slice(0, 30).map((it) => {
+                        const thumb = resolvePosterUrl(it.posterUrl);
+                        return (
+                          <div
+                            key={it.id}
+                            className="flex items-center gap-3 border border-[#5c4b3f]/20 bg-[#f6f0df] p-2"
                           >
-                            <Plus className="h-3 w-3" /> Add
-                          </button>
-                        </div>
-                      );
-                    })
+                            <div className="h-14 w-10 shrink-0 overflow-hidden bg-[#342821]">
+                              {thumb && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={thumb}
+                                  alt={it.title}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="h-full w-full object-cover"
+                                />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate font-display text-sm font-bold text-[#342821]">
+                                {it.title}
+                              </div>
+                              <div className="font-ticket text-[10px] uppercase text-[#7d6b5c]">
+                                {it.type} · {it.year} · Currently: {STATUS_META[it.status].shortLabel}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleAddFromArchive(it.id, it.title, it.type)}
+                              className="ribbon-pill shrink-0 bg-[#3f7d7e] text-[#f6f0df] hover:bg-[#2e5d5e]"
+                            >
+                              <Plus className="h-3 w-3" /> Add
+                            </button>
+                          </div>
+                        );
+                      })}
+                      {archiveCandidates.length > 30 && (
+                        <p className="py-2 text-center font-ticket text-[10px] text-[#7d6b5c]">
+                          Showing first 30 of {archiveCandidates.length} — type to narrow down
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               ) : (

@@ -13,7 +13,7 @@ import { RetroSelect } from "@/components/RetroSelect";
 
 export default function DiaryPage() {
   const router = useRouter();
-  const { items, diary, addDiaryEntry, deleteDiaryEntry } = useArchive();
+  const { items, diary, getById, addDiaryEntry, deleteDiaryEntry } = useArchive();
   const [composerOpen, setComposerOpen] = useState(false);
 
   const [selectedMediaId, setSelectedMediaId] = useState("");
@@ -45,10 +45,7 @@ export default function DiaryPage() {
     }
   }, [composerOpen, selectedMediaId]);
 
-  const selectedItem = useMemo(
-    () => items.find((it) => it.id === selectedMediaId) || null,
-    [items, selectedMediaId]
-  );
+  const selectedItem = selectedMediaId ? getById(selectedMediaId) || null : null;
 
   const matchingTitles = useMemo(() => {
     const q = titleQuery.trim().toLowerCase();
@@ -135,7 +132,7 @@ export default function DiaryPage() {
 
               <div className="space-y-3">
                 {entries.map((entry) => {
-                  const item = items.find((i) => i.id === entry.mediaId);
+                  const item = getById(entry.mediaId);
                   if (!item) return null;
                   const dt = new Date(`${entry.watchedDate}T12:00:00`);
                   return (
@@ -303,38 +300,47 @@ export default function DiaryPage() {
                           No matching titles in your archive.
                         </p>
                       ) : (
-                        matchingTitles.map((it) => {
-                          const thumb = resolvePosterUrl(it.posterUrl);
-                          return (
-                            <div
-                              key={it.id}
-                              onClick={() => setSelectedMediaId(it.id)}
-                              className="flex cursor-pointer items-center gap-3 border border-[#5c4b3f]/20 bg-[#f6f0df] p-2 transition-colors hover:border-[#3f7d7e]"
-                            >
-                              <div className="h-12 w-8 shrink-0 overflow-hidden bg-[#342821]">
-                                {thumb && (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img
-                                    src={thumb}
-                                    alt={it.title}
-                                    className="h-full w-full object-cover"
-                                  />
-                                )}
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <div className="truncate font-display text-sm font-bold text-[#342821]">
-                                  {it.title}
+                        <>
+                          {matchingTitles.slice(0, 30).map((it) => {
+                            const thumb = resolvePosterUrl(it.posterUrl);
+                            return (
+                              <div
+                                key={it.id}
+                                onClick={() => setSelectedMediaId(it.id)}
+                                className="flex cursor-pointer items-center gap-3 border border-[#5c4b3f]/20 bg-[#f6f0df] p-2 transition-colors hover:border-[#3f7d7e]"
+                              >
+                                <div className="h-12 w-8 shrink-0 overflow-hidden bg-[#342821]">
+                                  {thumb && (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={thumb}
+                                      alt={it.title}
+                                      loading="lazy"
+                                      decoding="async"
+                                      className="h-full w-full object-cover"
+                                    />
+                                  )}
                                 </div>
-                                <div className="font-ticket text-[10px] uppercase text-[#7d6b5c]">
-                                  {it.type} · {it.year}
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate font-display text-sm font-bold text-[#342821]">
+                                    {it.title}
+                                  </div>
+                                  <div className="font-ticket text-[10px] uppercase text-[#7d6b5c]">
+                                    {it.type} · {it.year}
+                                  </div>
                                 </div>
+                                <span className="ribbon-pill shrink-0 bg-[#3f7d7e] text-[#f6f0df]">
+                                  Select
+                                </span>
                               </div>
-                              <span className="ribbon-pill shrink-0 bg-[#3f7d7e] text-[#f6f0df]">
-                                Select
-                              </span>
-                            </div>
-                          );
-                        })
+                            );
+                          })}
+                          {matchingTitles.length > 30 && (
+                            <p className="py-2 text-center font-ticket text-[10px] text-[#7d6b5c]">
+                              Showing first 30 of {matchingTitles.length} — type to narrow down
+                            </p>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>

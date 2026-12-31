@@ -19,6 +19,7 @@ import {
   SEED_ITEMS,
   SEED_LISTS,
 } from "@/lib/seed-data";
+import { fetchRemoteCatalogChunked, type RemoteCatalogMeta } from "@/lib/catalog-fetch";
 import {
   ARCHIVE_VERSION,
   FAVORITES_LIST_ID,
@@ -164,16 +165,29 @@ function dedupeItems(rawItems: MediaItem[]): {
 } {
   const kept: MediaItem[] = [];
   const idRemap = new Map<string, string>();
+  const indexByExt = new Map<string, number>();
+  const indexByKey = new Map<string, number>();
+
   for (const item of rawItems) {
-    const idx = kept.findIndex((existing) => isSameMedia(existing, item));
-    if (idx === -1) {
+    const natKey = mediaMatchKey(item);
+    const existingIdx =
+      (item.externalId !== undefined ? indexByExt.get(item.externalId) : undefined) ??
+      indexByKey.get(natKey);
+
+    if (existingIdx === undefined) {
+      const newIdx = kept.length;
       kept.push(item);
+      if (item.externalId) indexByExt.set(item.externalId, newIdx);
+      indexByKey.set(natKey, newIdx);
       continue;
     }
-    const existing = kept[idx];
+
+    const existing = kept[existingIdx];
     if (richnessScore(item) > richnessScore(existing)) {
       idRemap.set(existing.id, item.id);
-      kept[idx] = item;
+      kept[existingIdx] = item;
+      if (item.externalId) indexByExt.set(item.externalId, existingIdx);
+      indexByKey.set(natKey, existingIdx);
     } else {
       idRemap.set(item.id, existing.id);
     }
@@ -818,11 +832,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
           cache: "no-store",
         });
         if (!metaRes.ok) return;
-        const meta = (await metaRes.json()) as {
-          configured?: boolean;
-          exists?: boolean;
-          version?: number;
-        };
+        const meta = (await metaRes.json()) as RemoteCatalogMeta;
         if (
           cancelled ||
           !meta.configured ||
@@ -833,23 +843,14 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        const fullRes = await fetch("/api/catalog/latest", {
-          cache: "no-store",
-        });
-        if (!fullRes.ok) return;
-        const full = (await fullRes.json()) as {
-          version?: number;
-          items?: MediaItem[];
-          lists?: CustomList[];
-          editorLists?: CustomList[];
-        };
-        if (cancelled || !Array.isArray(full.items) || !full.version) return;
+        const full = await fetchRemoteCatalogChunked(meta);
+        if (cancelled || !full || !full.exists || !full.version) return;
 
         const merged = mergeCatalogUpdate(
           itemsRef.current,
           listsRef.current,
           full.items,
-          Array.isArray(full.lists) ? full.lists : []
+          full.lists
         );
         const addedCount = merged.addedItems;
         const addedFranchises = merged.addedLists;
@@ -858,9 +859,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
         catalogVersionRef.current = full.version;
         setItems(merged.items);
         setLists(merged.lists);
-        if (Array.isArray(full.editorLists)) {
-          setEditorLists(full.editorLists);
-        }
+        setEditorLists(full.editorLists);
         setCatalogVersion(full.version);
         if (addedCount > 0 || addedFranchises > 0) {
           const parts: string[] = [];
@@ -983,14 +982,24 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
     notify("Personal data cleared — Archive, Franchises & Editor's kept", "emerald");
   }, [notify]);
 
-  const getBySlug = useCallback(
-    (slug: string) => items.find((it) => it.slug === slug || it.id === slug),
+  const itemById = useMemo(
+    () => new Map(items.map((it) => [it.id, it])),
     [items]
   );
 
-  const getById = useCallback(
-    (id: string) => items.find((it) => it.id === id),
+  const itemBySlug = useMemo(
+    () => new Map(items.map((it) => [it.slug, it])),
     [items]
+  );
+
+  const getBySlug = useCallback(
+    (slug: string) => itemBySlug.get(slug) || itemById.get(slug),
+    [itemBySlug, itemById]
+  );
+
+  const getById = useCallback(
+    (id: string) => itemById.get(id),
+    [itemById]
   );
 
   const syncedUserLists = useMemo<CustomList[]>(() => {

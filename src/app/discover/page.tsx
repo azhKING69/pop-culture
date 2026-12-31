@@ -14,6 +14,7 @@ type SortKey = "rating" | "year" | "title" | "added" | "runtime";
 
 const PROVIDERS_CACHE_KEY = "popculture_providers_in_v1";
 const PROVIDERS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const PAGE_SIZE = 50;
 
 interface CachedProviderEntry {
   names: string[];
@@ -33,7 +34,7 @@ function DiscoverContent() {
   const [typeFilter, setTypeFilter] = useState<"movie" | "series">(initialType);
   const [providerFilter, setProviderFilter] = useState<string>("all");
   const [providerMap, setProviderMap] = useState<Record<string, string[]>>({});
-  const [loadingProviders, setLoadingProviders] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   useEffect(() => {
     if ((typeParam === "movie" || typeParam === "series") && typeParam !== typeFilter) {
@@ -41,10 +42,10 @@ function DiscoverContent() {
     }
   }, [typeParam]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Load cached India streaming providers & fetch missing ones in background
+  // Load cached India streaming providers populated when visiting detail pages
+  // (avoids blasting TMDB with thousands of batch requests at large archive scale)
   useEffect(() => {
     if (items.length === 0) return;
-    let cancelled = false;
     let cache: Record<string, CachedProviderEntry> = {};
     try {
       const raw = window.localStorage.getItem(PROVIDERS_CACHE_KEY);
@@ -55,65 +56,13 @@ function DiscoverContent() {
 
     const now = Date.now();
     const initialMap: Record<string, string[]> = {};
-    const missing: Array<{
-      id: string;
-      type: "movie" | "series";
-      title: string;
-      year: number;
-      externalId?: string;
-    }> = [];
-
     for (const it of items) {
       const hit = cache[it.id];
       if (hit && Array.isArray(hit.names) && now - (hit.updatedAt || 0) < PROVIDERS_TTL_MS) {
         initialMap[it.id] = hit.names;
-      } else {
-        missing.push({
-          id: it.id,
-          type: it.type,
-          title: it.title,
-          year: it.year,
-          externalId: it.externalId,
-        });
       }
     }
-
     setProviderMap(initialMap);
-    if (missing.length === 0) return;
-
-    setLoadingProviders(true);
-    fetch("/api/tmdb/providers/batch", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: missing }),
-    })
-      .then((r) => r.json())
-      .then((json: { providers?: Record<string, string[]> }) => {
-        if (cancelled || !json.providers) return;
-        const fresh = json.providers;
-        const updatedCache: Record<string, CachedProviderEntry> = { ...cache };
-        const mergedMap: Record<string, string[]> = { ...initialMap };
-        for (const [id, names] of Object.entries(fresh)) {
-          mergedMap[id] = names;
-          updatedCache[id] = { names, updatedAt: Date.now() };
-        }
-        setProviderMap(mergedMap);
-        try {
-          window.localStorage.setItem(PROVIDERS_CACHE_KEY, JSON.stringify(updatedCache));
-        } catch {
-          // ignore storage quota errors
-        }
-      })
-      .catch(() => {
-        // leave cached values intact on network hiccup
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingProviders(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
   }, [items]);
   const [statusFilter, setStatusFilter] = useState<"all" | WatchStatus>("all");
   const [genreFilter, setGenreFilter] = useState<string>("all");
@@ -204,6 +153,16 @@ function DiscoverContent() {
     favoritesOnly,
     sortBy,
   ]);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [query, typeFilter, statusFilter, genreFilter, decadeFilter, providerFilter, favoritesOnly, sortBy]);
+
+  const visibleItems = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount]
+  );
+  const remainingCount = Math.max(0, filtered.length - visibleItems.length);
 
   const clearFilters = () => {
     setQuery("");
@@ -361,10 +320,7 @@ function DiscoverContent() {
             options={[
               {
                 value: "all",
-                label:
-                  loadingProviders && allProviders.length === 0
-                    ? "Watch Here..."
-                    : "Watch Here",
+                label: "Watch Here",
               },
               ...allProviders.map((p) => ({ value: p, label: p })),
             ]}
@@ -412,95 +368,127 @@ function DiscoverContent() {
           </button>
         </div>
       ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {filtered.map((item) => (
-            <MediaCard
-              key={item.id}
-              item={item}
-              showStatus
-              href={`/title/${item.slug}?from=archive&type=${typeFilter}`}
-            />
-          ))}
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {visibleItems.map((item) => (
+              <MediaCard
+                key={item.id}
+                item={item}
+                showStatus
+                href={`/title/${item.slug}?from=archive&type=${typeFilter}`}
+              />
+            ))}
+          </div>
+          {remainingCount > 0 && (
+            <div className="flex flex-col items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                className="ribbon-btn ribbon-btn-teal"
+              >
+                Show {Math.min(PAGE_SIZE, remainingCount)} More ({remainingCount} remaining)
+              </button>
+              <p className="font-ticket text-[10px] text-[#7d6b5c]">
+                Showing {visibleItems.length} of {filtered.length}
+              </p>
+            </div>
+          )}
         </div>
       ) : (
-        <div className="retro-card overflow-x-auto">
-          <table className="w-full min-w-[680px] border-collapse text-left">
-            <thead className="bg-[#3f7d7e] text-[#f6f0df]">
-              <tr className="font-ticket text-[10px] uppercase tracking-[0.14em]">
-                <th className="px-4 py-3">Title</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">Year</th>
-                <th className="px-4 py-3">Director / Creator</th>
-                <th className="px-4 py-3">Runtime</th>
-                <th className="px-4 py-3 text-right">Rating</th>
-                <th className="px-4 py-3 text-right">Fav</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-dashed divide-[#5c4b3f]/25 text-sm">
-              {filtered.map((item) => {
-                const shownRating =
-                  settings.showCommunityRatings && item.communityRating > 0
-                    ? item.communityRating.toFixed(1)
-                    : null;
-                return (
-                  <tr
-                    key={item.id}
-                    onClick={() =>
-                      router.push(`/title/${item.slug}?from=archive&type=${typeFilter}`)
-                    }
-                    className="group cursor-pointer transition-colors hover:bg-[#eae1c9]/65"
-                  >
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/title/${item.slug}?from=archive&type=${typeFilter}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="font-display text-base font-bold text-[#342821] group-hover:text-[#bf574f]"
-                      >
-                        {item.title}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 font-ticket text-[11px] uppercase text-[#5c4b3f]">
-                      {item.type}
-                    </td>
-                    <td className="px-4 py-3 font-ticket text-xs text-[#5c4b3f]">{item.year}</td>
-                    <td className="px-4 py-3 text-xs text-[#5c4b3f]">{item.director}</td>
-                    <td className="px-4 py-3 font-ticket text-xs text-[#5c4b3f]">
-                      {item.type === "series"
-                        ? `${item.seasons?.length || 1}S`
-                        : formatRuntime(item.runtimeMinutes)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-ticket text-xs font-bold text-[#342821]">
-                      {shownRating ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
-                          {shownRating}
-                        </span>
-                      ) : (
-                        <span className="text-[#9e8e7e]">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleFavorite(item.id);
-                        }}
-                        aria-label={item.favorite ? "Remove favorite" : "Add to favorites"}
-                        className="p-1 text-[#7d6b5c] hover:text-[#bf574f]"
-                      >
-                        <Heart
-                          className={`h-3.5 w-3.5 ${
-                            item.favorite ? "fill-[#bf574f] text-[#bf574f]" : ""
-                          }`}
-                        />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="space-y-5">
+          <div className="retro-card overflow-x-auto">
+            <table className="w-full min-w-[680px] border-collapse text-left">
+              <thead className="bg-[#3f7d7e] text-[#f6f0df]">
+                <tr className="font-ticket text-[10px] uppercase tracking-[0.14em]">
+                  <th className="px-4 py-3">Title</th>
+                  <th className="px-4 py-3">Type</th>
+                  <th className="px-4 py-3">Year</th>
+                  <th className="px-4 py-3">Director / Creator</th>
+                  <th className="px-4 py-3">Runtime</th>
+                  <th className="px-4 py-3 text-right">Rating</th>
+                  <th className="px-4 py-3 text-right">Fav</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-dashed divide-[#5c4b3f]/25 text-sm">
+                {visibleItems.map((item) => {
+                  const shownRating =
+                    settings.showCommunityRatings && item.communityRating > 0
+                      ? item.communityRating.toFixed(1)
+                      : null;
+                  return (
+                    <tr
+                      key={item.id}
+                      onClick={() =>
+                        router.push(`/title/${item.slug}?from=archive&type=${typeFilter}`)
+                      }
+                      className="group cursor-pointer transition-colors hover:bg-[#eae1c9]/65"
+                    >
+                      <td className="px-4 py-3">
+                        <Link
+                          href={`/title/${item.slug}?from=archive&type=${typeFilter}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-display text-base font-bold text-[#342821] group-hover:text-[#bf574f]"
+                        >
+                          {item.title}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 font-ticket text-[11px] uppercase text-[#5c4b3f]">
+                        {item.type}
+                      </td>
+                      <td className="px-4 py-3 font-ticket text-xs text-[#5c4b3f]">{item.year}</td>
+                      <td className="px-4 py-3 text-xs text-[#5c4b3f]">{item.director}</td>
+                      <td className="px-4 py-3 font-ticket text-xs text-[#5c4b3f]">
+                        {item.type === "series"
+                          ? `${item.seasons?.length || 1}S`
+                          : formatRuntime(item.runtimeMinutes)}
+                      </td>
+                      <td className="px-4 py-3 text-right font-ticket text-xs font-bold text-[#342821]">
+                        {shownRating ? (
+                          <span className="inline-flex items-center gap-1">
+                            <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
+                            {shownRating}
+                          </span>
+                        ) : (
+                          <span className="text-[#9e8e7e]">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavorite(item.id);
+                          }}
+                          aria-label={item.favorite ? "Remove favorite" : "Add to favorites"}
+                          className="p-1 text-[#7d6b5c] hover:text-[#bf574f]"
+                        >
+                          <Heart
+                            className={`h-3.5 w-3.5 ${
+                              item.favorite ? "fill-[#bf574f] text-[#bf574f]" : ""
+                            }`}
+                          />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {remainingCount > 0 && (
+            <div className="flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                className="ribbon-btn ribbon-btn-teal"
+              >
+                Show {Math.min(PAGE_SIZE, remainingCount)} More ({remainingCount} remaining)
+              </button>
+              <p className="font-ticket text-[10px] text-[#7d6b5c]">
+                Showing {visibleItems.length} of {filtered.length}
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

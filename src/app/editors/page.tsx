@@ -7,7 +7,7 @@ import { resolvePosterUrl } from "@/lib/poster-url";
 import { MediaCard } from "@/components/MediaCard";
 
 export default function EditorsListsPage() {
-  const { items, editorLists } = useArchive();
+  const { editorLists, getById } = useArchive();
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
 
   const activeList = selectedListId
@@ -17,7 +17,7 @@ export default function EditorsListsPage() {
   if (activeList) {
     const isFavorites = activeList.id === "favorites" || Boolean(activeList.locked);
     const listItems = activeList.itemIds
-      .map((id) => items.find((it) => it.id === id))
+      .map((id) => getById(id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
       .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
 
@@ -91,7 +91,7 @@ export default function EditorsListsPage() {
           {editorLists.map((list) => {
             const isFavorites = list.id === "favorites" || Boolean(list.locked);
             const allEntries = list.itemIds
-              .map((id) => items.find((i) => i.id === id))
+              .map((id) => getById(id))
               .filter((x): x is NonNullable<typeof x> => Boolean(x))
               .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
             const preview = allEntries.slice(0, 3);
@@ -136,6 +136,8 @@ export default function EditorsListsPage() {
                               <img
                                 src={imgSrc}
                                 alt={it.title}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover object-center"
                               />
                             ) : (

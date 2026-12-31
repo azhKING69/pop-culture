@@ -4,11 +4,10 @@ import React, { useMemo, useState } from "react";
 import { ArrowLeft, Check, Edit3, Plus, Search, Trash2, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { resolvePosterUrl } from "@/lib/poster-url";
-import { CinemaPoster } from "@/components/CinemaPoster";
 import { MediaCard } from "@/components/MediaCard";
 
 export default function ListsPage() {
-  const { items, lists, createList, updateList, deleteList, toggleItemInList } = useArchive();
+  const { items, lists, getById, createList, updateList, deleteList, toggleItemInList } = useArchive();
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -25,11 +24,16 @@ export default function ListsPage() {
     ? lists.find((l) => l.id === selectedListId) || null
     : null;
 
+  const activeItemIdSet = useMemo(
+    () => new Set(activeList ? activeList.itemIds : []),
+    [activeList]
+  );
+
   const pickerItems = useMemo(() => {
     if (!activeList) return [];
     const q = pickerQuery.trim().toLowerCase();
     return items.filter((it) => {
-      const included = activeList.itemIds.includes(it.id);
+      const included = activeItemIdSet.has(it.id);
       if (pickerFilter === "in" && !included) return false;
       if (pickerFilter === "out" && included) return false;
       if (!q) return true;
@@ -37,7 +41,7 @@ export default function ListsPage() {
         .toLowerCase()
         .includes(q);
     });
-  }, [activeList, items, pickerQuery, pickerFilter]);
+  }, [activeList, activeItemIdSet, items, pickerQuery, pickerFilter]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,7 +75,7 @@ export default function ListsPage() {
 
   if (activeList) {
     const listItems = activeList.itemIds
-      .map((id) => items.find((it) => it.id === id))
+      .map((id) => getById(id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
       .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
 
@@ -194,8 +198,9 @@ export default function ListsPage() {
             </div>
 
             <div className="grid max-h-[380px] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
-              {pickerItems.map((it) => {
-                const included = activeList.itemIds.includes(it.id);
+              {pickerItems.slice(0, 40).map((it) => {
+                const included = activeItemIdSet.has(it.id);
+                const thumb = resolvePosterUrl(it.posterUrl);
                 return (
                   <button
                     key={it.id}
@@ -208,11 +213,13 @@ export default function ListsPage() {
                     }`}
                   >
                     <div className="h-12 w-8 shrink-0 overflow-hidden bg-[#342821]">
-                      {it.posterUrl && (
+                      {thumb && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={it.posterUrl}
+                          src={thumb}
                           alt={it.title}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       )}
@@ -235,6 +242,11 @@ export default function ListsPage() {
                   </button>
                 );
               })}
+              {pickerItems.length > 40 && (
+                <p className="col-span-full py-2 text-center font-ticket text-[10px] text-[#7d6b5c]">
+                  Showing first 40 of {pickerItems.length} — type to narrow down
+                </p>
+              )}
               {pickerItems.length === 0 && (
                 <p className="col-span-full py-6 text-center text-xs text-[#7d6b5c]">
                   No matching titles.
@@ -352,7 +364,7 @@ export default function ListsPage() {
           )
           .map((list) => {
           const allEntries = list.itemIds
-            .map((id) => items.find((i) => i.id === id))
+            .map((id) => getById(id))
             .filter((x): x is NonNullable<typeof x> => Boolean(x))
             .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
           const preview = allEntries.slice(0, 3);
@@ -391,6 +403,8 @@ export default function ListsPage() {
                             <img
                               src={imgSrc}
                               alt={it.title}
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-cover object-center"
                             />
                           ) : (

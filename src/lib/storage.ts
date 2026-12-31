@@ -110,13 +110,8 @@ const OLD_PLACEHOLDER_LISTS = new Map<string, string>([
   ["mind-benders", "Mind-Benders & Thrillers"],
 ]);
 
-function sameMediaEntry(a: MediaItem, b: MediaItem): boolean {
-  if (a.externalId && b.externalId && a.externalId === b.externalId) return true;
-  return (
-    a.type === b.type &&
-    a.title.trim().toLowerCase() === b.title.trim().toLowerCase() &&
-    a.year === b.year
-  );
+function itemNaturalKey(item: MediaItem): string {
+  return `${item.type}:${item.title.trim().toLowerCase()}:${item.year}`;
 }
 
 export function mergeCatalogUpdate(
@@ -126,16 +121,28 @@ export function mergeCatalogUpdate(
   incomingLists: CustomList[] = SEED_LISTS
 ): { items: MediaItem[]; lists: CustomList[]; addedItems: number; addedLists: number } {
   const mergedItems = [...existingItems];
+  const byExternalId = new Map<string, string>();
+  const byNaturalKey = new Map<string, string>();
+
+  for (const it of existingItems) {
+    if (it.externalId) byExternalId.set(it.externalId, it.id);
+    byNaturalKey.set(itemNaturalKey(it), it.id);
+  }
+
   const seedIdToActualId = new Map<string, string>();
   let addedItems = 0;
 
   for (const seed of incomingItems) {
-    const match = mergedItems.find((it) => sameMediaEntry(it, seed));
-    if (match) {
-      seedIdToActualId.set(seed.id, match.id);
+    const matchId =
+      (seed.externalId && byExternalId.get(seed.externalId)) ||
+      byNaturalKey.get(itemNaturalKey(seed));
+    if (matchId) {
+      seedIdToActualId.set(seed.id, matchId);
     } else {
       mergedItems.push(seed);
       seedIdToActualId.set(seed.id, seed.id);
+      if (seed.externalId) byExternalId.set(seed.externalId, seed.id);
+      byNaturalKey.set(itemNaturalKey(seed), seed.id);
       addedItems += 1;
     }
   }
@@ -145,31 +152,34 @@ export function mergeCatalogUpdate(
     return !(oldName && l.name === oldName);
   });
 
-  const existingListIds = new Set(cleanedLists.map((l) => l.id));
-  const existingListNames = new Set(
-    cleanedLists.map((l) => l.name.trim().toLowerCase())
-  );
-
   const mergedLists = [...cleanedLists];
+  const listIndexById = new Map<string, number>();
+  const existingListNames = new Set<string>();
+  mergedLists.forEach((l, idx) => {
+    listIndexById.set(l.id, idx);
+    existingListNames.add(l.name.trim().toLowerCase());
+  });
+
   let addedLists = 0;
   for (const seedList of incomingLists) {
     const mappedIds = Array.from(
       new Set(seedList.itemIds.map((id) => seedIdToActualId.get(id) || id))
     );
-    if (existingListIds.has(seedList.id)) {
-      const idx = mergedLists.findIndex((l) => l.id === seedList.id);
-      if (idx >= 0) {
-        const current = mergedLists[idx];
-        const combined = Array.from(new Set([...current.itemIds, ...mappedIds]));
-        if (combined.length !== current.itemIds.length) {
-          mergedLists[idx] = { ...current, itemIds: combined };
-        }
+    const existingIdx = listIndexById.get(seedList.id);
+    if (existingIdx !== undefined) {
+      const current = mergedLists[existingIdx];
+      const combined = Array.from(new Set([...current.itemIds, ...mappedIds]));
+      if (combined.length !== current.itemIds.length) {
+        mergedLists[existingIdx] = { ...current, itemIds: combined };
       }
       continue;
     }
-    if (existingListNames.has(seedList.name.trim().toLowerCase())) {
+    const lowerName = seedList.name.trim().toLowerCase();
+    if (existingListNames.has(lowerName)) {
       continue;
     }
+    listIndexById.set(seedList.id, mergedLists.length);
+    existingListNames.add(lowerName);
     mergedLists.push({
       ...seedList,
       itemIds: mappedIds,

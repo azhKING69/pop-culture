@@ -9,6 +9,7 @@ import {
   listsContentSignature,
   sanitizeCatalogItem,
 } from "@/lib/catalog-sanitize";
+import { fetchRemoteCatalogChunked } from "@/lib/catalog-fetch";
 import type { ArchiveSnapshot, CustomList, MediaItem } from "@/types/media";
 
 interface AdminPublishModalProps {
@@ -193,23 +194,13 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
   const fetchLiveCatalog = async (): Promise<RemoteCatalogState | null> => {
     setLoadingDiff(true);
     try {
-      const res = await fetch("/api/catalog/latest", { cache: "no-store" });
-      if (!res.ok) return null;
-      const data = (await res.json()) as {
-        configured?: boolean;
-        exists?: boolean;
-        version?: number;
-        items?: MediaItem[];
-        lists?: CustomList[];
-        editorLists?: CustomList[];
-      };
-      if (!data.configured) return null;
+      const data = await fetchRemoteCatalogChunked();
+      if (!data || !data.configured) return null;
       const state: RemoteCatalogState = {
         version: data.exists ? Number(data.version) || 0 : 0,
-        items: data.exists && Array.isArray(data.items) ? data.items : [],
-        lists: data.exists && Array.isArray(data.lists) ? data.lists : [],
-        editorLists:
-          data.exists && Array.isArray(data.editorLists) ? data.editorLists : [],
+        items: data.exists ? data.items : [],
+        lists: data.exists ? data.lists : [],
+        editorLists: data.exists ? data.editorLists : [],
       };
       setRemote(state);
       setDiff(computeCatalogDiff(state, items, lists, userLists));
