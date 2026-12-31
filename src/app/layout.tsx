@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ArchiveProvider } from "@/context/ArchiveContext";
 import { AppShell } from "@/components/AppShell";
@@ -6,6 +6,15 @@ import { AppShell } from "@/components/AppShell";
 export const metadata: Metadata = {
   title: "pop-culture",
   description: "pop-culture",
+  appleWebApp: {
+    capable: true,
+    title: "pop-culture",
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#eae1c9",
 };
 
 const GOOGLE_FONTS_URL =
