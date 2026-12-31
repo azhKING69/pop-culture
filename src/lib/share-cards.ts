@@ -428,21 +428,17 @@ export async function renderRecapStoryCard(
     }
   });
 
-  // Footer ticket strip
-  const footY = H - 180;
+  // Footer ticket strip (clean handle / site stamp only)
+  const footY = H - 156;
   drawDashedLine(ctx, 84, W - 84, footY);
 
+  const cleanHandle = (opts.handle || "").trim();
   ctx.textAlign = "center";
   ctx.font = `700 26px ${FONT_MONO}`;
-  ctx.fillStyle = COLORS.ink;
-  ctx.fillText(opts.statLine.toUpperCase(), W / 2, footY + 64);
-
-  const cleanHandle = (opts.handle || "").trim();
-  ctx.font = `600 22px ${FONT_MONO}`;
   ctx.fillStyle = COLORS.teal;
   ctx.fillText(
     cleanHandle ? (cleanHandle.startsWith("@") ? cleanHandle : `@${cleanHandle}`) : "pop-culture",
     W / 2,
-    footY + 112
+    footY + 80
   );
 }
