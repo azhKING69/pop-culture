@@ -4,10 +4,29 @@ const LAST_ARCHIVE_KEY = "popculture_last_archive_url_v1";
 const LAST_PERSON_KEY = "popculture_last_person_url_v1";
 const LAST_SEARCH_RETURN_KEY = "popculture_last_search_return_v1";
 
+function getMobileScrollContainer(): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  const el = document.getElementById("app-scroll");
+  if (!el) return null;
+  const oy = window.getComputedStyle(el).overflowY;
+  return oy === "auto" || oy === "scroll" ? el : null;
+}
+
+export function scrollToY(y: number) {
+  if (typeof window === "undefined") return;
+  const el = getMobileScrollContainer();
+  if (el) {
+    el.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
+  } else {
+    window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
+  }
+}
+
 export function saveScroll(key: string, y?: number) {
   if (typeof window === "undefined") return;
   try {
-    const scrollY = typeof y === "number" ? y : window.scrollY;
+    const el = getMobileScrollContainer();
+    const scrollY = typeof y === "number" ? y : el ? el.scrollTop : window.scrollY;
     window.sessionStorage.setItem(SCROLL_PREFIX + key, String(Math.max(0, Math.round(scrollY))));
   } catch {
     // ignore storage errors

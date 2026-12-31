@@ -90,17 +90,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </span>
   );
 
+  // Reset mobile inner scroll container to top on pathname change (unless restored by page)
+  useEffect(() => {
+    const el = document.getElementById("app-scroll");
+    if (el && window.getComputedStyle(el).overflowY === "auto") {
+      el.scrollTop = 0;
+    }
+  }, [pathname]);
+
   return (
-    <div
-      className={`relative z-10 flex flex-col bg-[#eae1c9] text-[#342821] ${
-        isHome
-          ? "h-[100dvh] overflow-hidden overscroll-y-none lg:h-auto lg:min-h-screen lg:overflow-visible"
-          : "min-h-[100dvh]"
-      }`}
-    >
+    <div className="fixed inset-0 z-10 flex flex-col overflow-hidden bg-[#eae1c9] text-[#342821] lg:static lg:inset-auto lg:min-h-screen lg:overflow-visible">
+      {/* Solid cream top strip (clears iOS status bar & stops scroll blur on ALL pages) */}
+      <div
+        aria-hidden="true"
+        className="h-[env(safe-area-inset-top)] shrink-0 bg-[#eae1c9] lg:hidden"
+      />
+
       {/* Cream Retro Header with Split Nav & Huge Centered Wordmark (No Logo) */}
       <header
-        className={`sticky top-0 z-40 shrink-0 bg-[#eae1c9] pt-1 lg:pt-0 ${
+        className={`z-40 shrink-0 bg-[#eae1c9] lg:sticky lg:top-0 ${
           isHome ? "" : "hidden lg:block"
         }`}
       >
@@ -197,21 +205,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* Main content: homepage uses full-bleed color bands, inner pages sit on warm cream paper */}
-      <main className={`flex flex-1 flex-col ${isHome ? "min-h-0" : ""}`}>
+      {/* Main content: on mobile scrolls cleanly BETWEEN solid top bar and bottom tab bar (zero iOS blur!) */}
+      <main
+        id="app-scroll"
+        className={`flex min-h-0 flex-1 flex-col lg:overflow-visible ${
+          isHome
+            ? "overflow-hidden"
+            : "overflow-y-auto overscroll-y-contain"
+        }`}
+      >
         {isHome ? (
           children
         ) : (
-          <div className="mx-auto flex w-full max-w-[1220px] flex-1 flex-col px-3 pt-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto flex w-full max-w-[1220px] flex-1 flex-col px-3 py-4 sm:px-6 lg:px-8 lg:py-8">
             {children}
           </div>
         )}
       </main>
 
-      {/* Mobile Bottom Tab Bar (phones & tablets; desktop untouched) */}
+      {/* Mobile Bottom Tab Bar (sits cleanly as a flex sibling below <main>; desktop untouched) */}
       <nav
         aria-label="Primary navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-dashed border-[#5c4b3f]/40 bg-[#f6f0df]/95 pb-[max(env(safe-area-inset-bottom),1.15rem)] shadow-[0_-6px_18px_-10px_rgba(36,27,22,0.22)] backdrop-blur-md lg:hidden"
+        className="z-40 shrink-0 border-t border-dashed border-[#5c4b3f]/40 bg-[#f6f0df] pb-[max(env(safe-area-inset-bottom),0.9rem)] shadow-[0_-4px_14px_-8px_rgba(36,27,22,0.18)] lg:hidden"
       >
         <div className="mx-auto grid h-[54px] max-w-[640px] grid-cols-7 items-stretch px-2.5">
           {MOBILE_LEFT_TABS.map(({ href, label, Icon }) => {

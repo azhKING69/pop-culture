@@ -8,7 +8,7 @@ import { useArchive } from "@/context/ArchiveContext";
 import type { DiaryEntry, MediaItem } from "@/types/media";
 import { formatMonthHeading } from "@/lib/format";
 import { resolvePosterUrl } from "@/lib/poster-url";
-import { consumeScroll, saveScroll } from "@/lib/nav-state";
+import { consumeScroll, saveScroll, scrollToY } from "@/lib/nav-state";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { StarRating } from "@/components/StarRating";
 import { RetroSelect } from "@/components/RetroSelect";
@@ -39,7 +39,7 @@ export default function DiaryPage() {
     if (targetY !== null && targetY > 0) {
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+          scrollToY(targetY);
         });
       });
     }

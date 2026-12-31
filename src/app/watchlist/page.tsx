@@ -8,7 +8,7 @@ import { useArchive } from "@/context/ArchiveContext";
 import { STATUS_META, type MediaType, type WatchStatus } from "@/types/media";
 import { formatRuntime, getSeriesProgress } from "@/lib/format";
 import { resolvePosterUrl } from "@/lib/poster-url";
-import { consumeScroll, replaceUrlQuietly, saveScroll } from "@/lib/nav-state";
+import { consumeScroll, replaceUrlQuietly, saveScroll, scrollToY } from "@/lib/nav-state";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { RetroSelect } from "@/components/RetroSelect";
 import { PickForMeModal } from "@/components/PickForMeModal";
@@ -59,7 +59,7 @@ function WatchlistContent() {
     if (targetY !== null && targetY > 0) {
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+          scrollToY(targetY);
         });
       });
     }

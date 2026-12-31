@@ -15,6 +15,7 @@ import {
   saveLastArchiveUrl,
   saveNavState,
   saveScroll,
+  scrollToY,
 } from "@/lib/nav-state";
 import { MediaCard } from "@/components/MediaCard";
 import { RetroSelect } from "@/components/RetroSelect";
@@ -419,7 +420,7 @@ function DiscoverContent() {
       restoredScrollRef.current = true;
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+          scrollToY(targetY);
         });
       });
     } else if (items.length > 0) {

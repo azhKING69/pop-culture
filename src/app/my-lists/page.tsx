@@ -7,7 +7,7 @@ import { ArrowLeft, Check, Edit3, Heart, Plus, Search, Sparkles, Trash2, Users, 
 import { useArchive } from "@/context/ArchiveContext";
 import { FAVORITES_LIST_ID } from "@/lib/storage";
 import { resolvePosterUrl } from "@/lib/poster-url";
-import { consumeScroll, replaceUrlQuietly, saveScroll } from "@/lib/nav-state";
+import { consumeScroll, replaceUrlQuietly, saveScroll, scrollToY } from "@/lib/nav-state";
 import type { FavoriteArtist } from "@/types/media";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { MediaCard } from "@/components/MediaCard";
@@ -150,7 +150,7 @@ function MyListsContent() {
     if (targetY !== null && targetY > 0) {
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+          scrollToY(targetY);
         });
       });
     }

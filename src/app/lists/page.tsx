@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, Edit3, Plus, Search, Trash2, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { resolvePosterUrl } from "@/lib/poster-url";
-import { consumeScroll, saveScroll } from "@/lib/nav-state";
+import { consumeScroll, saveScroll, scrollToY } from "@/lib/nav-state";
 import { MediaCard } from "@/components/MediaCard";
 
 function ListsContent() {
@@ -29,7 +29,7 @@ function ListsContent() {
     if (targetY !== null && targetY > 0) {
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+          scrollToY(targetY);
         });
       });
     }
