@@ -12,6 +12,9 @@ import { AdminPublishModal } from "@/components/AdminPublishModal";
 export default function HomePage() {
   const { items, lists, editorLists, toggleEpisode, setStatus } = useArchive();
   const [activeWatchIdx, setActiveWatchIdx] = useState(0);
+  const [swipeDir, setSwipeDir] = useState<1 | -1 | 0>(0);
+  const [dragX, setDragX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const secretClicksRef = useRef<{ count: number; lastAt: number }>({
     count: 0,
@@ -155,11 +158,13 @@ export default function HomePage() {
 
   const goPrev = () => {
     if (watchingNow.length <= 1) return;
+    setSwipeDir(-1);
     setActiveWatchIdx((i) => (i - 1 + watchingNow.length) % watchingNow.length);
   };
 
   const goNext = () => {
     if (watchingNow.length <= 1) return;
+    setSwipeDir(1);
     setActiveWatchIdx((i) => (i + 1) % watchingNow.length);
   };
 
@@ -184,19 +189,38 @@ export default function HomePage() {
   }, [watchingNow.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDeckPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (watchingNow.length <= 1) return;
     pointerStartX.current = e.clientX;
     didSwipe.current = false;
+    setIsDragging(true);
+    setDragX(0);
   };
 
-  const handleDeckPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleDeckPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (pointerStartX.current === null || watchingNow.length <= 1) return;
     const dx = e.clientX - pointerStartX.current;
+    if (Math.abs(dx) > 6) didSwipe.current = true;
+    // Gentle resistance curve so dragging feels tactile & weighted
+    const clamped = Math.max(-110, Math.min(110, dx));
+    setDragX(clamped);
+  };
+
+  const finishDeckPointer = (clientX: number | null) => {
+    if (pointerStartX.current === null) return;
+    const dx = clientX !== null ? clientX - pointerStartX.current : dragX;
     pointerStartX.current = null;
+    setIsDragging(false);
+    setDragX(0);
+    if (watchingNow.length <= 1) return;
     if (Math.abs(dx) > 40) {
       didSwipe.current = true;
       if (dx < 0) goNext();
       else goPrev();
     }
+  };
+
+  const handleDeckPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    finishDeckPointer(e.clientX);
   };
   const activeShow = watchingNow[safeIdx];
   const prevShow =
@@ -257,8 +281,9 @@ export default function HomePage() {
       <section className="band-red relative flex flex-1 flex-col justify-center overflow-hidden">
         {activeShow && (
           <div
+            key={`num-${safeIdx}`}
             aria-hidden="true"
-            className="pointer-events-none absolute -top-2 right-1 select-none font-brand text-[128px] font-black leading-none text-[#342821]/[0.1] sm:-right-4 sm:-top-8 sm:text-[240px] lg:text-[290px]"
+            className="cw-num-in pointer-events-none absolute -top-2 right-1 select-none font-brand text-[128px] font-black leading-none text-[#342821]/[0.1] sm:-right-4 sm:-top-8 sm:text-[240px] lg:text-[290px]"
           >
             {String(safeIdx + 1).padStart(2, "0")}
           </div>
@@ -279,7 +304,16 @@ export default function HomePage() {
           {activeShow && progress ? (
             <div className="grid grid-cols-1 items-center gap-3 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
               {/* Left — Fixed 50% Active Show Info */}
-              <div className="min-w-0 space-y-1.5 sm:space-y-4 lg:pr-4">
+              <div
+                key={`info-${activeShow.id}`}
+                className={`min-w-0 space-y-1.5 sm:space-y-4 lg:pr-4 ${
+                  swipeDir === 1
+                    ? "cw-text-next"
+                    : swipeDir === -1
+                    ? "cw-text-prev"
+                    : ""
+                }`}
+              >
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-3">
                   <span className="bg-[#241b16] px-2 py-0.5 font-ticket text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#eae1c9] sm:px-2.5 sm:py-1 sm:text-[10px] sm:tracking-[0.16em]">
                     {activeShow.type === "series" ? "Series" : "Movie"} · {activeShow.year}
@@ -363,9 +397,11 @@ export default function HomePage() {
               {/* Right — Looped Swipeable Poster Deck */}
               <div
                 onPointerDown={handleDeckPointerDown}
+                onPointerMove={handleDeckPointerMove}
                 onPointerUp={handleDeckPointerUp}
-                onPointerCancel={() => {
-                  pointerStartX.current = null;
+                onPointerCancel={() => finishDeckPointer(null)}
+                onPointerLeave={() => {
+                  if (isDragging) finishDeckPointer(null);
                 }}
                 onDragStart={(e) => e.preventDefault()}
                 className={`relative flex min-w-0 select-none items-center justify-center gap-1.5 sm:gap-3 ${
@@ -387,15 +423,31 @@ export default function HomePage() {
                   </button>
                 )}
 
-                <div className="flex items-center justify-center sm:gap-3">
+                <div
+                  className="flex items-center justify-center sm:gap-3"
+                  style={{
+                    transform: `translate3d(${dragX * 0.45}px, 0, 0)`,
+                    transition: isDragging
+                      ? "none"
+                      : "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)",
+                  }}
+                >
                   {prevShow && (
                     <button
+                      key={`prev-${prevShow.id}`}
                       type="button"
                       onClick={() => {
                         if (didSwipe.current) return;
                         goPrev();
                       }}
-                      className="relative z-0 -mr-9 mt-5 w-[98px] shrink-0 -rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:mr-0 sm:mt-0 sm:w-[112px] sm:-rotate-3 lg:w-[122px] xl:w-[136px]"
+                      style={{
+                        transform: dragX
+                          ? `translate3d(${dragX * 0.15}px, 0, 0) scale(${1 + Math.max(0, dragX) * 0.0012})`
+                          : undefined,
+                      }}
+                      className={`relative z-0 -mr-9 mt-5 w-[98px] shrink-0 -rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:mr-0 sm:mt-0 sm:w-[112px] sm:-rotate-3 lg:w-[122px] xl:w-[136px] ${
+                        swipeDir !== 0 ? "cw-side-in" : ""
+                      }`}
                       title={prevShow.title}
                     >
                       <CinemaPoster item={prevShow} size="sm" />
@@ -403,6 +455,7 @@ export default function HomePage() {
                   )}
 
                   <Link
+                    key={`hero-${activeShow.id}`}
                     href={`/title/${activeShow.slug}?from=home`}
                     onClick={(e) => {
                       if (didSwipe.current) {
@@ -410,19 +463,41 @@ export default function HomePage() {
                         didSwipe.current = false;
                       }
                     }}
-                    className="relative z-10 w-[154px] shrink-0 transition-transform duration-300 hover:scale-[1.03] sm:w-[228px] xl:w-[248px]"
+                    style={{
+                      transform: dragX
+                        ? `translate3d(${dragX * 0.35}px, 0, 0) rotate(${dragX * 0.04}deg)`
+                        : undefined,
+                      transition: isDragging
+                        ? "none"
+                        : "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)",
+                    }}
+                    className={`relative z-10 w-[154px] shrink-0 transition-transform duration-300 hover:scale-[1.03] sm:w-[228px] xl:w-[248px] ${
+                      swipeDir === 1
+                        ? "cw-card-next"
+                        : swipeDir === -1
+                        ? "cw-card-prev"
+                        : ""
+                    }`}
                   >
                     <CinemaPoster item={activeShow} size="md" />
                   </Link>
 
                   {nextShow && (
                     <button
+                      key={`next-${nextShow.id}`}
                       type="button"
                       onClick={() => {
                         if (didSwipe.current) return;
                         goNext();
                       }}
-                      className="relative z-0 -ml-9 mt-5 w-[98px] shrink-0 rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:ml-0 sm:mt-0 sm:w-[112px] sm:rotate-3 lg:w-[122px] xl:w-[136px]"
+                      style={{
+                        transform: dragX
+                          ? `translate3d(${dragX * 0.15}px, 0, 0) scale(${1 + Math.max(0, -dragX) * 0.0012})`
+                          : undefined,
+                      }}
+                      className={`relative z-0 -ml-9 mt-5 w-[98px] shrink-0 rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:ml-0 sm:mt-0 sm:w-[112px] sm:rotate-3 lg:w-[122px] xl:w-[136px] ${
+                        swipeDir !== 0 ? "cw-side-in" : ""
+                      }`}
                       title={nextShow.title}
                     >
                       <CinemaPoster item={nextShow} size="sm" />

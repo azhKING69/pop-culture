@@ -378,3 +378,94 @@ body,
   background-position: 0 center;
   background-repeat: repeat-x;
 }
+
+/* Smooth Continue Watching carousel transitions (GPU-composited) */
+@keyframes cwCardInNext {
+  from {
+    opacity: 0.35;
+    transform: translate3d(34px, 0, 0) scale(0.92) rotate(3deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes cwCardInPrev {
+  from {
+    opacity: 0.35;
+    transform: translate3d(-34px, 0, 0) scale(0.92) rotate(-3deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes cwTextInNext {
+  from {
+    opacity: 0;
+    transform: translate3d(20px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cwTextInPrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-20px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cwSideIn {
+  from {
+    opacity: 0.25;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cwNumIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.cw-card-next {
+  animation: cwCardInNext 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cw-card-prev {
+  animation: cwCardInPrev 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cw-text-next {
+  animation: cwTextInNext 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cw-text-prev {
+  animation: cwTextInPrev 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cw-side-in {
+  animation: cwSideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cw-num-in {
+  animation: cwNumIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
