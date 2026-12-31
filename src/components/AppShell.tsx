@@ -17,6 +17,7 @@ import {
 import { useArchive } from "@/context/ArchiveContext";
 import { CommandPalette } from "@/components/CommandPalette";
 import { AddMediaModal } from "@/components/AddMediaModal";
+import { InstallAppButton } from "@/components/InstallAppButton";
 
 const LEFT_NAV = [
   { href: "/", label: "Home" },
@@ -166,6 +167,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </nav>
 
               <div className="flex items-center gap-1.5 border-l border-dashed border-[#5c4b3f]/35 pl-3">
+                <InstallAppButton />
                 <button
                   type="button"
                   onClick={() => setCommandOpen(true)}
