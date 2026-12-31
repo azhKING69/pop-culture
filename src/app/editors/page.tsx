@@ -47,24 +47,38 @@ function EditorsListsContent() {
       .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
 
     return (
-      <div className="space-y-6 animate-fade-up">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-4 animate-fade-up sm:space-y-6">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => {
               setSelectedListId(null);
               router.replace("/editors", { scroll: false });
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
+            aria-label="Back to Editor's"
+            className="inline-flex h-8 w-8 items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f] sm:h-auto sm:w-auto sm:justify-start"
           >
-            <ArrowLeft className="h-4 w-4" /> Editor&apos;s
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden sm:inline">Editor&apos;s</span>
           </button>
           <span className="bg-[#eae1c9] px-2.5 py-1 font-ticket text-[10px] font-bold uppercase tracking-[0.1em] text-[#5c4b3f]">
             Read-only
           </span>
         </div>
 
-        <div className="retro-card border-l-4 border-l-[#bf574f] p-6">
+        {/* Mobile: compact inline header (saves ~110px) */}
+        <div className="flex items-baseline justify-between gap-2 border-b border-dashed border-[#5c4b3f]/40 pb-2.5 sm:hidden">
+          <h1 className="flex min-w-0 items-center gap-2 font-display text-[24px] font-extrabold leading-tight text-[#bf574f]">
+            {isFavorites && <Heart className="h-5 w-5 shrink-0 fill-[#bf574f] text-[#bf574f]" />}
+            <span className="truncate">{activeList.name}</span>
+          </h1>
+          <span className="shrink-0 font-ticket text-[10px] font-bold uppercase tracking-[0.08em] text-[#3f7d7e]">
+            {listItems.length} {listItems.length === 1 ? "title" : "titles"}
+          </span>
+        </div>
+
+        {/* Desktop: original card header (untouched) */}
+        <div className="retro-card hidden border-l-4 border-l-[#bf574f] p-6 sm:block">
           <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
             {listItems.length} {listItems.length === 1 ? "title" : "titles"}
             {activeList.subtitle ? ` · ${activeList.subtitle}` : ""}

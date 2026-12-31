@@ -223,14 +223,15 @@ export default function HomePage() {
     finishDeckPointer(e.clientX);
   };
   const activeShow = watchingNow[safeIdx];
-  const prevShow =
-    watchingNow.length > 2
-      ? watchingNow[(safeIdx - 1 + watchingNow.length) % watchingNow.length]
-      : null;
-  const nextShow =
-    watchingNow.length > 1
-      ? watchingNow[(safeIdx + 1) % watchingNow.length]
-      : null;
+
+  const getCircularOffset = (idx: number, active: number, total: number) => {
+    if (total <= 1) return 0;
+    let diff = idx - active;
+    if (diff > total / 2) diff -= total;
+    if (diff < -total / 2) diff += total;
+    if (total === 2 && diff === -1) return 1;
+    return diff;
+  };
 
   const progress = activeShow ? getSeriesProgress(activeShow) : null;
 
@@ -238,9 +239,9 @@ export default function HomePage() {
     <div className="flex h-full flex-col overflow-hidden animate-fade-up sm:h-auto sm:min-h-[calc(100svh-73px)] sm:overflow-visible lg:min-h-[calc(100vh-73px)]">
       {/* 1. 35mm Celluloid Filmstrip Marquee */}
       <div className="filmstrip-wrapper relative z-10 w-full shrink-0 overflow-hidden bg-[#241b16]">
-        <div className="filmstrip-sprockets max-sm:!h-3" />
+        <div className="filmstrip-sprockets" />
         <div
-          className="filmstrip-track gap-2 py-1.5 sm:gap-3.5 sm:py-3"
+          className="filmstrip-track gap-2.5 py-2 sm:gap-3.5 sm:py-3"
           style={{
             animationDuration: `${Math.max(40, Math.round((reelItems.length / 2) * 4.5))}s`,
           }}
@@ -251,7 +252,7 @@ export default function HomePage() {
               <Link
                 key={`${item.id}-${idx}`}
                 href={`/title/${item.slug}?from=home`}
-                className={`group relative w-[96px] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[118px] lg:w-[126px] ${
+                className={`group relative w-[136px] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[118px] lg:w-[126px] ${
                   isActive ? "ring-2 ring-[#eae1c9]" : "opacity-90 hover:opacity-100"
                 }`}
                 title={item.title}
@@ -274,7 +275,7 @@ export default function HomePage() {
             );
           })}
         </div>
-        <div className="filmstrip-sprockets max-sm:!h-3" />
+        <div className="filmstrip-sprockets" />
       </div>
 
       {/* 2. Terracotta Stage — CONTINUE WATCHING (fills remaining desktop viewport cleanly) */}
@@ -289,7 +290,7 @@ export default function HomePage() {
           </div>
         )}
 
-        <div className="relative z-10 mx-auto w-full max-w-[1280px] px-3.5 pb-[calc(62px+env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pt-6 lg:px-8 lg:py-6">
+        <div className="relative z-10 mx-auto w-full max-w-[1280px] px-3.5 pb-[calc(68px+env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pt-6 lg:px-8 lg:py-6">
           <div className="mb-1.5 flex items-center gap-3 sm:mb-5 sm:gap-4">
             <div className="retro-rule-line-light" />
             <span
@@ -394,7 +395,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right — Looped Swipeable Poster Deck */}
+              {/* Right — True Layered Physical Card-Stack Carousel */}
               <div
                 onPointerDown={handleDeckPointerDown}
                 onPointerMove={handleDeckPointerMove}
@@ -417,92 +418,110 @@ export default function HomePage() {
                       goPrev();
                     }}
                     aria-label="Previous title"
-                    className="z-20 hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16] sm:flex"
+                    className="z-40 hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16] sm:flex"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                 )}
 
-                <div
-                  className="flex items-center justify-center sm:gap-3"
-                  style={{
-                    transform: `translate3d(${dragX * 0.45}px, 0, 0)`,
-                    transition: isDragging
+                <div className="relative flex h-[230px] w-full max-w-[330px] items-center justify-center sm:h-[360px] sm:max-w-[460px] xl:h-[390px] xl:max-w-[500px]">
+                  {watchingNow.map((show, idx) => {
+                    const offset = getCircularOffset(idx, safeIdx, watchingNow.length);
+                    const p = Math.max(-1, Math.min(1, dragX / 120));
+                    const absP = Math.abs(p);
+
+                    // Base resting slot transform
+                    let xPct = 0;
+                    let yPx = 0;
+                    let scale = 1;
+                    let rot = 0;
+                    let opacity = 1;
+                    let zIndex = 30;
+
+                    if (offset === 0) {
+                      // Center top card — sinks & tucks behind as you drag
+                      xPct = p * 72;
+                      yPx = absP * 14;
+                      scale = 1 - absP * 0.32;
+                      rot = p * 8;
+                      opacity = 1 - absP * 0.16;
+                      zIndex = absP > 0.48 ? 20 : 30;
+                    } else if (offset === -1) {
+                      // Left fanned card — rises up onto center when dragging right (p > 0)
+                      const t = Math.max(0, p);
+                      xPct = -72 * (1 - t);
+                      yPx = 14 * (1 - t);
+                      scale = 0.68 + t * 0.32;
+                      rot = -8 * (1 - t);
+                      opacity = 0.84 + t * 0.16;
+                      zIndex = t > 0.48 ? 30 : 15;
+                    } else if (offset === 1) {
+                      // Right fanned card — rises up onto center when dragging left (p < 0)
+                      const t = Math.max(0, -p);
+                      xPct = 72 * (1 - t);
+                      yPx = 14 * (1 - t);
+                      scale = 0.68 + t * 0.32;
+                      rot = 8 * (1 - t);
+                      opacity = 0.84 + t * 0.16;
+                      zIndex = t > 0.48 ? 30 : 15;
+                    } else {
+                      // Queued deeper cards tucked silently behind the deck
+                      xPct = offset < 0 ? -42 : 42;
+                      yPx = 22;
+                      scale = 0.56;
+                      rot = offset < 0 ? -10 : 10;
+                      opacity = 0;
+                      zIndex = 5;
+                    }
+
+                    const isVisible = Math.abs(offset) <= 1;
+                    const transitionStyle = isDragging
                       ? "none"
-                      : "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)",
-                  }}
-                >
-                  {prevShow && (
-                    <button
-                      key={`prev-${prevShow.id}`}
-                      type="button"
-                      onClick={() => {
-                        if (didSwipe.current) return;
-                        goPrev();
-                      }}
-                      style={{
-                        transform: dragX
-                          ? `translate3d(${dragX * 0.15}px, 0, 0) scale(${1 + Math.max(0, dragX) * 0.0012})`
-                          : undefined,
-                      }}
-                      className={`relative z-0 -mr-9 mt-5 w-[98px] shrink-0 -rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:mr-0 sm:mt-0 sm:w-[112px] sm:-rotate-3 lg:w-[122px] xl:w-[136px] ${
-                        swipeDir !== 0 ? "cw-side-in" : ""
-                      }`}
-                      title={prevShow.title}
-                    >
-                      <CinemaPoster item={prevShow} size="sm" />
-                    </button>
-                  )}
+                      : "transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1)";
 
-                  <Link
-                    key={`hero-${activeShow.id}`}
-                    href={`/title/${activeShow.slug}?from=home`}
-                    onClick={(e) => {
-                      if (didSwipe.current) {
-                        e.preventDefault();
-                        didSwipe.current = false;
-                      }
-                    }}
-                    style={{
-                      transform: dragX
-                        ? `translate3d(${dragX * 0.35}px, 0, 0) rotate(${dragX * 0.04}deg)`
-                        : undefined,
-                      transition: isDragging
-                        ? "none"
-                        : "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)",
-                    }}
-                    className={`relative z-10 w-[154px] shrink-0 transition-transform duration-300 hover:scale-[1.03] sm:w-[228px] xl:w-[248px] ${
-                      swipeDir === 1
-                        ? "cw-card-next"
-                        : swipeDir === -1
-                        ? "cw-card-prev"
-                        : ""
-                    }`}
-                  >
-                    <CinemaPoster item={activeShow} size="md" />
-                  </Link>
-
-                  {nextShow && (
-                    <button
-                      key={`next-${nextShow.id}`}
-                      type="button"
-                      onClick={() => {
-                        if (didSwipe.current) return;
-                        goNext();
-                      }}
-                      style={{
-                        transform: dragX
-                          ? `translate3d(${dragX * 0.15}px, 0, 0) scale(${1 + Math.max(0, -dragX) * 0.0012})`
-                          : undefined,
-                      }}
-                      className={`relative z-0 -ml-9 mt-5 w-[98px] shrink-0 rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:ml-0 sm:mt-0 sm:w-[112px] sm:rotate-3 lg:w-[122px] xl:w-[136px] ${
-                        swipeDir !== 0 ? "cw-side-in" : ""
-                      }`}
-                      title={nextShow.title}
-                    >
-                      <CinemaPoster item={nextShow} size="sm" />
-                    </button>
-                  )}
+                    return (
+                      <div
+                        key={show.id}
+                        style={{
+                          transform: `translate3d(${xPct}%, ${yPx}px, 0) scale(${scale}) rotate(${rot}deg)`,
+                          opacity,
+                          zIndex,
+                          transition: transitionStyle,
+                          pointerEvents: isVisible ? "auto" : "none",
+                        }}
+                        className="absolute w-[144px] will-change-transform sm:w-[224px] xl:w-[244px]"
+                      >
+                        {offset === 0 ? (
+                          <Link
+                            href={`/title/${show.slug}?from=home`}
+                            onClick={(e) => {
+                              if (didSwipe.current) {
+                                e.preventDefault();
+                                didSwipe.current = false;
+                              }
+                            }}
+                            className="block transition-transform duration-200 hover:scale-[1.02]"
+                          >
+                            <CinemaPoster item={show} size="md" />
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (didSwipe.current) return;
+                              if (offset < 0) goPrev();
+                              else goNext();
+                            }}
+                            title={show.title}
+                            aria-label={`Switch to ${show.title}`}
+                            className="block w-full text-left"
+                          >
+                            <CinemaPoster item={show} size="sm" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {watchingNow.length > 1 && (
@@ -513,7 +532,7 @@ export default function HomePage() {
                       goNext();
                     }}
                     aria-label="Next title"
-                    className="z-20 hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16] sm:flex"
+                    className="z-40 hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16] sm:flex"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>

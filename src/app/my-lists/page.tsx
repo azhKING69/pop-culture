@@ -248,8 +248,8 @@ function MyListsContent() {
 
   if (selectedListId === ARTISTS_VIEW_ID) {
     return (
-      <div className="space-y-6 animate-fade-up">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-4 animate-fade-up sm:space-y-6">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => {
@@ -259,21 +259,25 @@ function MyListsContent() {
               setPickerQuery("");
               router.replace("/my-lists", { scroll: false });
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
+            aria-label="Back to My Lists"
+            className="inline-flex h-8 w-8 items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f] sm:h-auto sm:w-auto sm:justify-start"
           >
-            <ArrowLeft className="h-4 w-4" /> My Lists
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden sm:inline">My Lists</span>
           </button>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => {
                 setPickerOpen((o) => !o);
                 setRemoveMode(false);
               }}
-              className="ribbon-btn ribbon-btn-teal"
+              aria-label={pickerOpen ? "Done Adding" : "Add"}
+              title={pickerOpen ? "Done Adding" : "Add"}
+              className="ribbon-btn ribbon-btn-teal max-sm:!h-8 max-sm:!w-8 max-sm:!p-0 max-sm:[clip-path:none]"
             >
-              <Plus className="h-3.5 w-3.5" />
-              {pickerOpen ? "Done Adding" : "Add"}
+              {pickerOpen ? <Check className="h-4 w-4 sm:hidden" /> : <Plus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />}
+              <span className="hidden sm:inline">{pickerOpen ? "Done Adding" : "Add"}</span>
             </button>
             <button
               type="button"
@@ -281,24 +285,38 @@ function MyListsContent() {
                 setRemoveMode((m) => !m);
                 setPickerOpen(false);
               }}
-              className={`inline-flex h-10 items-center gap-1.5 border px-3.5 text-xs font-bold transition-colors ${
+              aria-label={removeMode ? "Done removing" : "Remove"}
+              title={removeMode ? "Done removing" : "Remove"}
+              className={`inline-flex h-8 w-8 items-center justify-center gap-1.5 border text-xs font-bold transition-colors sm:h-10 sm:w-auto sm:px-3.5 ${
                 removeMode
                   ? "border-[#bf574f] bg-[#bf574f] text-[#f6f0df]"
                   : "border-[#5c4b3f]/35 bg-[#f6f0df] text-[#342821] hover:border-[#bf574f] hover:text-[#bf574f]"
               }`}
             >
-              <X className="h-3.5 w-3.5" />
-              {removeMode ? "Done" : "Remove"}
+              <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">{removeMode ? "Done" : "Remove"}</span>
             </button>
           </div>
         </div>
 
-        <div className="retro-card border-l-4 border-l-[#342821] p-4 sm:p-6">
-          <p className="font-ticket text-[10px] font-bold uppercase tracking-[0.12em] text-[#3f7d7e] sm:text-xs">
+        {/* Mobile: compact inline header (saves ~110px) */}
+        <div className="flex items-baseline justify-between gap-2 border-b border-dashed border-[#5c4b3f]/40 pb-2.5 sm:hidden">
+          <h1 className="flex min-w-0 items-center gap-2 font-display text-[24px] font-extrabold leading-tight text-[#bf574f]">
+            <Users className="h-5 w-5 shrink-0 text-[#342821]" />
+            <span className="truncate">Artists</span>
+          </h1>
+          <span className="shrink-0 font-ticket text-[10px] font-bold uppercase tracking-[0.08em] text-[#3f7d7e]">
+            {favoriteArtists.length} {favoriteArtists.length === 1 ? "artist" : "artists"}
+          </span>
+        </div>
+
+        {/* Desktop: original card header (untouched) */}
+        <div className="retro-card hidden border-l-4 border-l-[#342821] p-6 sm:block">
+          <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
             {favoriteArtists.length} {favoriteArtists.length === 1 ? "artist" : "artists"}
           </p>
-          <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-extrabold text-[#bf574f] sm:gap-3 sm:text-4xl">
-            <Users className="h-6 w-6 text-[#342821] sm:h-8 sm:w-8" />
+          <h1 className="mt-1 flex items-center gap-3 font-display text-4xl font-extrabold text-[#bf574f]">
+            <Users className="h-8 w-8 text-[#342821]" />
             <span>Artists</span>
           </h1>
         </div>
@@ -541,8 +559,8 @@ function MyListsContent() {
       .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
 
     return (
-      <div className="space-y-6 animate-fade-up">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-4 animate-fade-up sm:space-y-6">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => {
@@ -552,21 +570,25 @@ function MyListsContent() {
               setPickerQuery("");
               router.replace("/my-lists", { scroll: false });
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
+            aria-label="Back to My Lists"
+            className="inline-flex h-8 w-8 items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f] sm:h-auto sm:w-auto sm:justify-start"
           >
-            <ArrowLeft className="h-4 w-4" /> My Lists
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden sm:inline">My Lists</span>
           </button>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => {
                 setPickerOpen((o) => !o);
                 setRemoveMode(false);
               }}
-              className="ribbon-btn ribbon-btn-teal"
+              aria-label={pickerOpen ? "Done Adding" : "Add"}
+              title={pickerOpen ? "Done Adding" : "Add"}
+              className="ribbon-btn ribbon-btn-teal max-sm:!h-8 max-sm:!w-8 max-sm:!p-0 max-sm:[clip-path:none]"
             >
-              <Plus className="h-3.5 w-3.5" />
-              {pickerOpen ? "Done Adding" : "Add"}
+              {pickerOpen ? <Check className="h-4 w-4 sm:hidden" /> : <Plus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />}
+              <span className="hidden sm:inline">{pickerOpen ? "Done Adding" : "Add"}</span>
             </button>
             <button
               type="button"
@@ -574,23 +596,28 @@ function MyListsContent() {
                 setRemoveMode((m) => !m);
                 setPickerOpen(false);
               }}
-              className={`inline-flex h-10 items-center gap-1.5 border px-3.5 text-xs font-bold transition-colors ${
+              aria-label={removeMode ? "Done removing" : "Remove"}
+              title={removeMode ? "Done removing" : "Remove"}
+              className={`inline-flex h-8 w-8 items-center justify-center gap-1.5 border text-xs font-bold transition-colors sm:h-10 sm:w-auto sm:px-3.5 ${
                 removeMode
                   ? "border-[#bf574f] bg-[#bf574f] text-[#f6f0df]"
                   : "border-[#5c4b3f]/35 bg-[#f6f0df] text-[#342821] hover:border-[#bf574f] hover:text-[#bf574f]"
               }`}
             >
-              <X className="h-3.5 w-3.5" />
-              {removeMode ? "Done" : "Remove"}
+              <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">{removeMode ? "Done" : "Remove"}</span>
             </button>
             {!isFavorites && (
               <>
                 <button
                   type="button"
                   onClick={openEdit}
-                  className="inline-flex h-10 items-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] px-3.5 text-xs font-bold text-[#342821] hover:border-[#bf574f]"
+                  aria-label="Edit list"
+                  title="Edit"
+                  className="inline-flex h-8 w-8 items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] hover:border-[#bf574f] sm:h-10 sm:w-auto sm:px-3.5"
                 >
-                  <Edit3 className="h-3.5 w-3.5" /> Edit
+                  <Edit3 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                  <span className="hidden sm:inline">Edit</span>
                 </button>
                 <button
                   type="button"
@@ -601,16 +628,31 @@ function MyListsContent() {
                       router.replace("/my-lists", { scroll: false });
                     }
                   }}
-                  className="inline-flex h-10 items-center gap-1.5 border border-[#bf574f] px-3.5 text-xs font-bold text-[#bf574f] hover:bg-[#bf574f] hover:text-[#f6f0df]"
+                  aria-label="Delete list"
+                  title="Delete"
+                  className="inline-flex h-8 w-8 items-center justify-center gap-1.5 border border-[#bf574f] text-xs font-bold text-[#bf574f] hover:bg-[#bf574f] hover:text-[#f6f0df] sm:h-10 sm:w-auto sm:px-3.5"
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                  <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                  <span className="hidden sm:inline">Delete</span>
                 </button>
               </>
             )}
           </div>
         </div>
 
-        <div className="retro-card border-l-4 border-l-[#bf574f] p-6">
+        {/* Mobile: compact inline header (saves ~110px) */}
+        <div className="flex items-baseline justify-between gap-2 border-b border-dashed border-[#5c4b3f]/40 pb-2.5 sm:hidden">
+          <h1 className="flex min-w-0 items-center gap-2 font-display text-[24px] font-extrabold leading-tight text-[#bf574f]">
+            {isFavorites && <Heart className="h-5 w-5 shrink-0 fill-[#bf574f] text-[#bf574f]" />}
+            <span className="truncate">{activeList.name}</span>
+          </h1>
+          <span className="shrink-0 font-ticket text-[10px] font-bold uppercase tracking-[0.08em] text-[#3f7d7e]">
+            {listItems.length} {listItems.length === 1 ? "title" : "titles"}
+          </span>
+        </div>
+
+        {/* Desktop: original card header (untouched) */}
+        <div className="retro-card hidden border-l-4 border-l-[#bf574f] p-6 sm:block">
           <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
             {listItems.length} {listItems.length === 1 ? "title" : "titles"}
             {!isFavorites && activeList.subtitle ? ` · ${activeList.subtitle}` : ""}
