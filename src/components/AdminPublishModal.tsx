@@ -3,6 +3,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Lock, Upload, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
+import {
+  buildEditorListsSnapshot,
+  itemContentSignature,
+  listsContentSignature,
+  sanitizeCatalogItem,
+} from "@/lib/catalog-sanitize";
 import type { ArchiveSnapshot, CustomList, MediaItem } from "@/types/media";
 
 interface AdminPublishModalProps {
@@ -10,16 +16,28 @@ interface AdminPublishModalProps {
   onClose: () => void;
 }
 
-interface CatalogDiff {
+interface RemoteCatalogState {
+  version: number;
+  items: MediaItem[];
+  lists: CustomList[];
+  editorLists: CustomList[];
+}
+
+interface ComputedDiff {
   remoteVersion: number;
   addedMovies: string[];
-  removedMovies: string[];
   addedSeries: string[];
+  editedTitles: string[];
+  removedMovies: string[];
   removedSeries: string[];
+  upsertedItems: MediaItem[];
+  removedItemIds: string[];
   addedFranchises: string[];
   removedFranchises: string[];
   updatedFranchises: number;
+  listsChanged: boolean;
   editorsChanged: boolean;
+  nextEditorLists: CustomList[];
 }
 
 function itemMatchKey(it: MediaItem): string {
@@ -27,118 +45,109 @@ function itemMatchKey(it: MediaItem): string {
   return `${it.type}:${it.title.trim().toLowerCase()}:${it.year}`;
 }
 
-function serializeListsSignature(lists: CustomList[]): string {
-  return JSON.stringify(
-    lists
-      .map((l) => ({
-        id: l.id,
-        name: l.name,
-        subtitle: l.subtitle || "",
-        description: l.description || "",
-        itemIds: [...(l.itemIds || [])].sort(),
-      }))
-      .sort((a, b) => a.id.localeCompare(b.id))
-  );
-}
-
-function computeDiff(
-  remoteVersion: number,
-  remoteItems: MediaItem[],
-  remoteLists: CustomList[],
-  remoteEditors: CustomList[],
+function computeCatalogDiff(
+  remote: RemoteCatalogState,
   localItems: MediaItem[],
   localLists: CustomList[],
   localUserLists: CustomList[]
-): CatalogDiff {
-  const remoteItemKeys = new Set(remoteItems.map(itemMatchKey));
-  const localItemKeys = new Set(localItems.map(itemMatchKey));
+): ComputedDiff {
+  const remoteByKey = new Map<string, MediaItem>();
+  for (const it of remote.items) remoteByKey.set(itemMatchKey(it), it);
 
+  const localKeys = new Set<string>();
   const addedMovies: string[] = [];
   const addedSeries: string[] = [];
+  const editedTitles: string[] = [];
+  const upsertedItems: MediaItem[] = [];
+
   for (const it of localItems) {
-    if (!remoteItemKeys.has(itemMatchKey(it))) {
+    const key = itemMatchKey(it);
+    localKeys.add(key);
+    const prev = remoteByKey.get(key);
+    if (!prev) {
       if (it.type === "movie") addedMovies.push(it.title);
       else addedSeries.push(it.title);
+      upsertedItems.push(sanitizeCatalogItem(it));
+    } else if (itemContentSignature(it) !== itemContentSignature(prev)) {
+      editedTitles.push(it.title);
+      upsertedItems.push(sanitizeCatalogItem(it));
     }
   }
 
   const removedMovies: string[] = [];
   const removedSeries: string[] = [];
-  for (const it of remoteItems) {
-    if (!localItemKeys.has(itemMatchKey(it))) {
+  const removedItemIds: string[] = [];
+  for (const it of remote.items) {
+    if (!localKeys.has(itemMatchKey(it))) {
       if (it.type === "movie") removedMovies.push(it.title);
       else removedSeries.push(it.title);
+      removedItemIds.push(it.id);
     }
   }
 
-  const remoteListMap = new Map(remoteLists.map((l) => [l.id, l]));
+  const remoteListMap = new Map(remote.lists.map((l) => [l.id, l]));
   const localListIds = new Set(localLists.map((l) => l.id));
-
   const addedFranchises: string[] = [];
   let updatedFranchises = 0;
+
   for (const l of localLists) {
     const prev = remoteListMap.get(l.id);
     if (!prev) {
       addedFranchises.push(l.name);
-    } else if (
-      prev.name !== l.name ||
-      (prev.subtitle || "") !== (l.subtitle || "") ||
-      (prev.description || "") !== (l.description || "") ||
-      JSON.stringify([...(prev.itemIds || [])].sort()) !==
-        JSON.stringify([...(l.itemIds || [])].sort())
-    ) {
+    } else if (listsContentSignature([prev]) !== listsContentSignature([l])) {
       updatedFranchises += 1;
     }
   }
 
   const removedFranchises: string[] = [];
-  for (const l of remoteLists) {
+  for (const l of remote.lists) {
     if (!localListIds.has(l.id)) {
       removedFranchises.push(l.name);
     }
   }
 
-  const favoriteIds = localItems.filter((it) => it.favorite).map((it) => it.id);
-  const localFav = localUserLists.find((l) => l.id === "favorites");
-  const normalizedLocalEditors: CustomList[] = [
-    ...(favoriteIds.length > 0 || localFav
-      ? [
-          {
-            id: "favorites",
-            slug: "favorites",
-            name: "Favorites",
-            subtitle: "Editor's Picks",
-            description: localFav?.description || "",
-            itemIds: Array.from(new Set([...(localFav?.itemIds || []), ...favoriteIds])),
-            createdAt: "",
-            updatedAt: "",
-          },
-        ]
-      : []),
-    ...localUserLists
-      .filter((l) => l.id !== "favorites")
-      .map((l) => ({
-        ...l,
-        subtitle: l.subtitle || "",
-        description: l.description || "",
-      })),
-  ];
+  const listsChanged =
+    addedFranchises.length > 0 ||
+    removedFranchises.length > 0 ||
+    updatedFranchises > 0;
+
+  const validLocalItemIds = new Set(localItems.map((i) => i.id));
+  const nextEditorLists = buildEditorListsSnapshot(
+    localItems,
+    localUserLists,
+    validLocalItemIds
+  );
 
   const editorsChanged =
-    serializeListsSignature(remoteEditors) !==
-    serializeListsSignature(normalizedLocalEditors);
+    listsContentSignature(remote.editorLists) !==
+    listsContentSignature(nextEditorLists);
 
   return {
-    remoteVersion,
+    remoteVersion: remote.version,
     addedMovies,
-    removedMovies,
     addedSeries,
+    editedTitles,
+    removedMovies,
     removedSeries,
+    upsertedItems,
+    removedItemIds,
     addedFranchises,
     removedFranchises,
     updatedFranchises,
+    listsChanged,
     editorsChanged,
+    nextEditorLists,
   };
+}
+
+function hasAnyDiff(d: ComputedDiff | null): boolean {
+  if (!d) return false;
+  return (
+    d.upsertedItems.length > 0 ||
+    d.removedItemIds.length > 0 ||
+    d.listsChanged ||
+    d.editorsChanged
+  );
 }
 
 export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
@@ -148,7 +157,8 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
   const [firestoreConfigured, setFirestoreConfigured] = useState(true);
   const [verifying, setVerifying] = useState(false);
   const [loadingDiff, setLoadingDiff] = useState(false);
-  const [diff, setDiff] = useState<CatalogDiff | null>(null);
+  const [remote, setRemote] = useState<RemoteCatalogState | null>(null);
+  const [diff, setDiff] = useState<ComputedDiff | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -161,6 +171,7 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
     setVerifiedPassword(null);
     setFirestoreConfigured(true);
     setLoadingDiff(false);
+    setRemote(null);
     setDiff(null);
     setError("");
     setSuccessMsg("");
@@ -179,11 +190,11 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open, onClose]);
 
-  const fetchLiveDiff = async () => {
+  const fetchLiveCatalog = async (): Promise<RemoteCatalogState | null> => {
     setLoadingDiff(true);
     try {
       const res = await fetch("/api/catalog/latest", { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) return null;
       const data = (await res.json()) as {
         configured?: boolean;
         exists?: boolean;
@@ -192,20 +203,20 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
         lists?: CustomList[];
         editorLists?: CustomList[];
       };
-      if (!data.configured || !data.exists) return;
-      setDiff(
-        computeDiff(
-          Number(data.version) || 0,
-          Array.isArray(data.items) ? data.items : [],
-          Array.isArray(data.lists) ? data.lists : [],
-          Array.isArray(data.editorLists) ? data.editorLists : [],
-          items,
-          lists,
-          userLists
-        )
-      );
+      if (!data.configured) return null;
+      const state: RemoteCatalogState = {
+        version: data.exists ? Number(data.version) || 0 : 0,
+        items: data.exists && Array.isArray(data.items) ? data.items : [],
+        lists: data.exists && Array.isArray(data.lists) ? data.lists : [],
+        editorLists:
+          data.exists && Array.isArray(data.editorLists) ? data.editorLists : [],
+      };
+      setRemote(state);
+      setDiff(computeCatalogDiff(state, items, lists, userLists));
+      return state;
     } catch {
-      // Non-fatal — user can still publish
+      setError("Could not load live catalog to compute diff.");
+      return null;
     } finally {
       setLoadingDiff(false);
     }
@@ -233,7 +244,7 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
       setVerifiedPassword(password);
       setFirestoreConfigured(isConfigured);
       if (isConfigured) {
-        void fetchLiveDiff();
+        void fetchLiveCatalog();
       }
     } catch {
       setError("Network error while verifying.");
@@ -242,25 +253,39 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
     }
   };
 
-  const publishPayload = async (
-    payloadItems: ArchiveSnapshot["items"],
-    payloadLists: ArchiveSnapshot["lists"],
-    payloadUserLists: ArchiveSnapshot["userLists"] = []
+  const publishDiff = async (
+    payloadItems: MediaItem[],
+    payloadLists: CustomList[],
+    payloadUserLists: CustomList[]
   ) => {
     if (!verifiedPassword) return;
     setPublishing(true);
     setError("");
     setSuccessMsg("");
     try {
+      const baseRemote = remote ?? (await fetchLiveCatalog());
+      if (!baseRemote) {
+        setError("Could not compare with live catalog. Please retry.");
+        return;
+      }
+
+      const d = computeCatalogDiff(baseRemote, payloadItems, payloadLists, payloadUserLists);
+      if (!hasAnyDiff(d)) {
+        setDiff(d);
+        setSuccessMsg("Already in sync — nothing new to upload.");
+        return;
+      }
+
       const res = await fetch("/api/catalog/publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mode: "publish",
+          mode: "publish_diff",
           password: verifiedPassword,
-          items: payloadItems,
-          lists: payloadLists,
-          userLists: payloadUserLists,
+          upsertedItems: d.upsertedItems,
+          removedItemIds: d.removedItemIds,
+          lists: d.listsChanged ? payloadLists : null,
+          editorLists: d.editorsChanged ? d.nextEditorLists : null,
         }),
       });
       const data = await res.json();
@@ -268,25 +293,36 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
         setError(data.error || "Publish failed.");
         return;
       }
-      if (data.version) {
-        setCatalogVersion(Number(data.version));
+      if (data.unchanged) {
+        setSuccessMsg("Already in sync — nothing new to upload.");
+        return;
       }
+
+      const newVer = Number(data.version) || baseRemote.version + 1;
+      setCatalogVersion(newVer);
       if (Array.isArray(data.editorLists)) {
         setEditorLists(data.editorLists);
       }
-      const msg = `Published ${data.itemCount} titles, ${data.franchiseCount} franchises & ${data.editorListCount ?? 0} Editor's lists (v${data.version})`;
+
+      const nextRemote: RemoteCatalogState = {
+        version: newVer,
+        items: payloadItems.map(sanitizeCatalogItem),
+        lists: payloadLists,
+        editorLists: Array.isArray(data.editorLists)
+          ? data.editorLists
+          : d.nextEditorLists,
+      };
+      setRemote(nextRemote);
+      setDiff(computeCatalogDiff(nextRemote, payloadItems, payloadLists, payloadUserLists));
+
+      const parts: string[] = [];
+      if (d.upsertedItems.length > 0) parts.push(`${d.upsertedItems.length} item(s) synced`);
+      if (d.removedItemIds.length > 0) parts.push(`${d.removedItemIds.length} removed`);
+      if (d.listsChanged) parts.push("franchises updated");
+      if (d.editorsChanged) parts.push("Editor's updated");
+
+      const msg = `Synced v${newVer} · ${parts.join(", ")} (${data.writtenDocs} DB writes)`;
       setSuccessMsg(msg);
-      setDiff({
-        remoteVersion: Number(data.version) || 0,
-        addedMovies: [],
-        removedMovies: [],
-        addedSeries: [],
-        removedSeries: [],
-        addedFranchises: [],
-        removedFranchises: [],
-        updatedFranchises: 0,
-        editorsChanged: false,
-      });
       notify(msg, "emerald");
     } catch {
       setError("Network error while publishing.");
@@ -307,7 +343,7 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
         setError("Invalid backup JSON — missing items array.");
         return;
       }
-      await publishPayload(
+      await publishDiff(
         parsed.items,
         Array.isArray(parsed.lists) ? parsed.lists : [],
         Array.isArray(parsed.userLists) ? parsed.userLists : []
@@ -319,20 +355,8 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
     }
   };
 
-  const hasChanges =
-    diff &&
-    (diff.addedMovies.length > 0 ||
-      diff.removedMovies.length > 0 ||
-      diff.addedSeries.length > 0 ||
-      diff.removedSeries.length > 0 ||
-      diff.addedFranchises.length > 0 ||
-      diff.removedFranchises.length > 0 ||
-      diff.updatedFranchises > 0 ||
-      diff.editorsChanged);
-
-  const previewAddedTitles = diff
-    ? [...diff.addedMovies, ...diff.addedSeries]
-    : [];
+  const changed = hasAnyDiff(diff);
+  const previewAddedTitles = diff ? [...diff.addedMovies, ...diff.addedSeries] : [];
 
   return (
     <div
@@ -419,22 +443,21 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
                   This browser holds <strong className="text-[#342821]">{items.length}</strong>{" "}
                   titles, <strong className="text-[#342821]">{lists.length}</strong> franchises, and{" "}
                   <strong className="text-[#342821]">{userLists.length}</strong>{" "}
-                  {userLists.length === 1 ? "list" : "lists"} (read-only under{" "}
-                  <strong className="text-[#342821]">Editor&apos;s</strong>).
+                  {userLists.length === 1 ? "list" : "lists"}.
                 </p>
 
                 {loadingDiff ? (
                   <div className="flex items-center gap-1.5 border-t border-dashed border-[#5c4b3f]/25 pt-2 font-ticket text-[10px] text-[#7d6b5c]">
                     <Loader2 className="h-3 w-3 animate-spin text-[#3f7d7e]" />
-                    Comparing with live catalog...
+                    Computing diff vs live catalog...
                   </div>
                 ) : diff ? (
                   <div className="space-y-1.5 border-t border-dashed border-[#5c4b3f]/25 pt-2">
-                    <div className="flex items-center justify-between font-ticket text-[10px] uppercase tracking-[0.06em] text-[#7d6b5c]">
-                      <span>Changes vs live (v{diff.remoteVersion})</span>
+                    <div className="font-ticket text-[10px] uppercase tracking-[0.06em] text-[#7d6b5c]">
+                      Diff-only upload vs live (v{diff.remoteVersion})
                     </div>
 
-                    {!hasChanges ? (
+                    {!changed ? (
                       <p className="font-ticket text-[11px] font-semibold text-[#3f7d7e]">
                         Already in sync with live catalog
                       </p>
@@ -452,6 +475,11 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
                               +{diff.addedSeries.length} series
                             </span>
                           )}
+                          {diff.editedTitles.length > 0 && (
+                            <span className="bg-[#342821] px-2 py-0.5 text-[#eae1c9]">
+                              ~{diff.editedTitles.length} edited
+                            </span>
+                          )}
                           {diff.addedFranchises.length > 0 && (
                             <span className="bg-[#3f7d7e] px-2 py-0.5 text-[#f6f0df]">
                               +{diff.addedFranchises.length}{" "}
@@ -467,6 +495,9 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
                           {diff.editorsChanged && (
                             <span className="bg-[#342821] px-2 py-0.5 text-[#eae1c9]">
                               Editor&apos;s updated
+                              {remote && diff.nextEditorLists.length !== remote.editorLists.length
+                                ? ` (${remote.editorLists.length} → ${diff.nextEditorLists.length})`
+                                : ""}
                             </span>
                           )}
                           {diff.removedMovies.length > 0 && (
@@ -518,16 +549,18 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
               <div className="space-y-2">
                 <button
                   type="button"
-                  disabled={publishing || !firestoreConfigured}
-                  onClick={() => publishPayload(items, lists, userLists)}
+                  disabled={publishing || loadingDiff || !firestoreConfigured || !changed}
+                  onClick={() => publishDiff(items, lists, userLists)}
                   className="ribbon-btn ribbon-btn-red w-full disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {publishing ? (
                     <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Publishing...
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Syncing Changes...
                     </>
+                  ) : changed ? (
+                    "Publish Changes"
                   ) : (
-                    "Publish Archive, Franchises & Editor's"
+                    "Nothing New to Publish"
                   )}
                 </button>
 
@@ -540,7 +573,7 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
                 />
                 <button
                   type="button"
-                  disabled={publishing || !firestoreConfigured}
+                  disabled={publishing || loadingDiff || !firestoreConfigured}
                   onClick={() => fileRef.current?.click()}
                   className="flex h-10 w-full items-center justify-center gap-2 border border-[#5c4b3f]/40 bg-[#f6f0df] text-xs font-bold text-[#342821] hover:border-[#3f7d7e] disabled:cursor-not-allowed disabled:opacity-45"
                 >
