@@ -4,10 +4,9 @@
     y="54%"
     text-anchor="middle"
     dominant-baseline="middle"
-    font-family="Arial Black, Helvetica Neue, sans-serif"
+    font-family="Arial Black, Helvetica Neue, Helvetica, sans-serif"
     font-weight="900"
     font-size="38"
     letter-spacing="-2"
-    fill="#bf574f"
-  >PC</text>
+  ><tspan fill="#bf574f">P</tspan><tspan fill="#3f7d7e">C</tspan></text>
 </svg>
