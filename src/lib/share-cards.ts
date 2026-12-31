@@ -20,7 +20,12 @@ const FONT_MONO = `"IBM Plex Mono", ui-monospace, monospace`;
 
 function loadPosterImage(rawUrl?: string): Promise<HTMLImageElement | null> {
   if (!rawUrl) return Promise.resolve(null);
-  const src = resolvePosterUrl(rawUrl) || rawUrl;
+  const resolved = resolvePosterUrl(rawUrl) || rawUrl;
+  // Append a distinct query param for cross-origin canvas loads so browsers never
+  // reject a previously cached non-CORS <img> response from the same URL.
+  const src = resolved.startsWith("http")
+    ? `${resolved}${resolved.includes("?") ? "&" : "?"}pc_cors=1`
+    : resolved;
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -402,8 +407,8 @@ export async function renderRecapStoryCard(
     // Caption under each poster
     ctx.textAlign = "left";
     ctx.fillStyle = COLORS.ink;
-    ctx.font = `700 26px ${FONT_DISPLAY}`;
-    const maxTitleW = cardW - 92;
+    ctx.font = `700 22px ${FONT_DISPLAY}`;
+    const maxTitleW = cardW - 76;
     const caption = wrapText(ctx, it.title, maxTitleW, 1)[0] || it.title;
     ctx.fillText(caption, x + 2, y + cardH - 18);
 
@@ -412,8 +417,8 @@ export async function renderRecapStoryCard(
     if (shownR > 0) {
       ctx.textAlign = "right";
       ctx.fillStyle = COLORS.red;
-      ctx.font = `700 22px ${FONT_MONO}`;
-      ctx.fillText(`★${Number.isInteger(shownR) ? shownR : shownR.toFixed(1)}`, x + cardW - 2, y + cardH - 20);
+      ctx.font = `700 20px ${FONT_MONO}`;
+      ctx.fillText(`★${Number.isInteger(shownR) ? shownR : shownR.toFixed(1)}`, x + cardW - 2, y + cardH - 19);
     }
   });
 
