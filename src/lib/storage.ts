@@ -16,6 +16,7 @@ import {
   SEED_ITEMS,
   SEED_LISTS,
 } from "@/lib/seed-data";
+import { idbReadSnapshot, idbWriteSnapshot } from "@/lib/idb";
 
 const STORAGE_KEY = "popculture_archive_v4";
 export const ARCHIVE_VERSION = 4;
@@ -179,58 +180,46 @@ export function mergeCatalogUpdate(
   return { items: mergedItems, lists: mergedLists, addedItems, addedLists };
 }
 
-export function loadArchive(): ArchiveSnapshot {
-  if (typeof window === "undefined") {
-    return {
-      version: ARCHIVE_VERSION,
-      catalogVersion: CATALOG_VERSION,
-      exportedAt: new Date().toISOString(),
-      items: SEED_ITEMS,
-      diary: SEED_DIARY,
-      lists: SEED_LISTS,
-      userLists: [makeFavoritesList()],
-      editorLists: [],
-      settings: DEFAULT_SETTINGS,
-    };
+function createEmptySeedSnapshot(): ArchiveSnapshot {
+  return {
+    version: ARCHIVE_VERSION,
+    catalogVersion: CATALOG_VERSION,
+    exportedAt: new Date().toISOString(),
+    items: SEED_ITEMS,
+    diary: SEED_DIARY,
+    lists: SEED_LISTS,
+    userLists: [makeFavoritesList()],
+    editorLists: [],
+    settings: DEFAULT_SETTINGS,
+  };
+}
+
+function normalizeSnapshot(parsed: Partial<ArchiveSnapshot>): {
+  snapshot: ArchiveSnapshot;
+  didUpgradeCatalog: boolean;
+} {
+  const mergedSettings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+  if (!mergedSettings.archiveTitle || mergedSettings.archiveTitle === "MATINÉE") {
+    mergedSettings.archiveTitle = "pop-culture";
   }
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const initial: ArchiveSnapshot = {
-        version: ARCHIVE_VERSION,
-        catalogVersion: CATALOG_VERSION,
-        exportedAt: new Date().toISOString(),
-        items: SEED_ITEMS,
-        diary: SEED_DIARY,
-        lists: SEED_LISTS,
-        userLists: [makeFavoritesList()],
-        editorLists: [],
-        settings: DEFAULT_SETTINGS,
-      };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-      return initial;
-    }
-    const parsed = JSON.parse(raw) as Partial<ArchiveSnapshot>;
-    const mergedSettings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
-    if (!mergedSettings.archiveTitle || mergedSettings.archiveTitle === "MATINÉE") {
-      mergedSettings.archiveTitle = "pop-culture";
-    }
-    const baseItems: MediaItem[] = Array.isArray(parsed.items)
-      ? parsed.items.map((it) => ({ ...it, genres: normalizeGenres(it.genres || []) }))
-      : SEED_ITEMS;
-    const baseLists: CustomList[] = Array.isArray(parsed.lists)
-      ? parsed.lists
-      : SEED_LISTS;
-    const parsedCatalogVersion = parsed.catalogVersion ?? 1;
+  const baseItems: MediaItem[] = Array.isArray(parsed.items)
+    ? parsed.items.map((it) => ({ ...it, genres: normalizeGenres(it.genres || []) }))
+    : SEED_ITEMS;
+  const baseLists: CustomList[] = Array.isArray(parsed.lists)
+    ? parsed.lists
+    : SEED_LISTS;
+  const parsedCatalogVersion = parsed.catalogVersion ?? 1;
 
-    const synced =
-      parsedCatalogVersion < CATALOG_VERSION
-        ? mergeCatalogUpdate(baseItems, baseLists)
-        : { items: baseItems, lists: baseLists };
+  const didUpgradeCatalog = parsedCatalogVersion < CATALOG_VERSION;
+  const synced = didUpgradeCatalog
+    ? mergeCatalogUpdate(baseItems, baseLists)
+    : { items: baseItems, lists: baseLists };
 
-    const result: ArchiveSnapshot = {
+  return {
+    didUpgradeCatalog,
+    snapshot: {
       version: ARCHIVE_VERSION,
-      catalogVersion: CATALOG_VERSION,
+      catalogVersion: Math.max(parsedCatalogVersion, CATALOG_VERSION),
       exportedAt: parsed.exportedAt || new Date().toISOString(),
       items: synced.items,
       diary: Array.isArray(parsed.diary) ? parsed.diary : SEED_DIARY,
@@ -238,25 +227,95 @@ export function loadArchive(): ArchiveSnapshot {
       userLists: ensureFavoritesList(Array.isArray(parsed.userLists) ? parsed.userLists : []),
       editorLists: Array.isArray(parsed.editorLists) ? parsed.editorLists : [],
       settings: mergedSettings,
-    };
+    },
+  };
+}
 
-    if (parsedCatalogVersion < CATALOG_VERSION) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(result));
+export async function loadArchiveAsync(): Promise<ArchiveSnapshot> {
+  if (typeof window === "undefined") {
+    return createEmptySeedSnapshot();
+  }
+
+  // 1. Primary: read from IndexedDB (hundreds of MBs, fast async structured storage)
+  try {
+    const idbData = await idbReadSnapshot();
+    if (idbData && Array.isArray(idbData.items)) {
+      const { snapshot, didUpgradeCatalog } = normalizeSnapshot(idbData);
+      if (didUpgradeCatalog) {
+        void idbWriteSnapshot(snapshot);
+      }
+      return snapshot;
     }
-
-    return result;
   } catch {
-    return {
-      version: ARCHIVE_VERSION,
-      catalogVersion: CATALOG_VERSION,
-      exportedAt: new Date().toISOString(),
-      items: SEED_ITEMS,
-      diary: SEED_DIARY,
-      lists: SEED_LISTS,
-      userLists: [makeFavoritesList()],
-      editorLists: [],
-      settings: DEFAULT_SETTINGS,
-    };
+    // Fall through to localStorage migration/fallback
+  }
+
+  // 2. One-time automatic migration from legacy localStorage into IndexedDB
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<ArchiveSnapshot>;
+      const { snapshot } = normalizeSnapshot(parsed);
+      await idbWriteSnapshot(snapshot);
+      return snapshot;
+    }
+  } catch {
+    // Fall through to fresh seed snapshot
+  }
+
+  // 3. Brand-new visitor: seed once directly into IndexedDB
+  const initial = createEmptySeedSnapshot();
+  const wrote = await idbWriteSnapshot(initial);
+  if (!wrote) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+  return initial;
+}
+
+export async function saveArchiveAsync(
+  items: MediaItem[],
+  diary: DiaryEntry[],
+  lists: CustomList[],
+  settings: UserSettings,
+  userLists: CustomList[] = [makeFavoritesList()],
+  catalogVersion: number = CATALOG_VERSION,
+  editorLists: CustomList[] = []
+): Promise<void> {
+  if (typeof window === "undefined") return;
+  const payload: ArchiveSnapshot = {
+    version: ARCHIVE_VERSION,
+    catalogVersion,
+    exportedAt: new Date().toISOString(),
+    items,
+    diary,
+    lists,
+    userLists: ensureFavoritesList(userLists),
+    editorLists,
+    settings,
+  };
+  const ok = await idbWriteSnapshot(payload);
+  if (!ok) {
+    // Rare fallback if IndexedDB is blocked (e.g. strict private browsing)
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore quota errors gracefully
+    }
+  }
+}
+
+export function loadArchive(): ArchiveSnapshot {
+  if (typeof window === "undefined") return createEmptySeedSnapshot();
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createEmptySeedSnapshot();
+    return normalizeSnapshot(JSON.parse(raw) as Partial<ArchiveSnapshot>).snapshot;
+  } catch {
+    return createEmptySeedSnapshot();
   }
 }
 
@@ -269,23 +328,7 @@ export function saveArchive(
   catalogVersion: number = CATALOG_VERSION,
   editorLists: CustomList[] = []
 ): void {
-  if (typeof window === "undefined") return;
-  try {
-    const payload: ArchiveSnapshot = {
-      version: ARCHIVE_VERSION,
-      catalogVersion,
-      exportedAt: new Date().toISOString(),
-      items,
-      diary,
-      lists,
-      userLists: ensureFavoritesList(userLists),
-      editorLists,
-      settings,
-    };
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  } catch {
-    // Ignore quota errors gracefully
-  }
+  void saveArchiveAsync(items, diary, lists, settings, userLists, catalogVersion, editorLists);
 }
 
 export function exportArchiveJson(snapshot: ArchiveSnapshot): void {

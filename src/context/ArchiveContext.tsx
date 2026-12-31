@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   STATUS_META,
   type ArchiveSnapshot,
@@ -25,11 +25,11 @@ import {
   ensureFavoritesList,
   exportArchiveJson,
   importMediaFromCsv,
-  loadArchive,
+  loadArchiveAsync,
   makeFavoritesList,
   mergeCatalogUpdate,
   pickPosterTheme,
-  saveArchive,
+  saveArchiveAsync,
   type CsvImportResult,
 } from "@/lib/storage";
 
@@ -196,44 +196,104 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
   const [commandOpen, setCommandOpen] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
 
-  // Hydrate from localStorage on client mount & remove any existing duplicates
+  // Hydrate asynchronously from IndexedDB (with automatic one-time localStorage migration)
+  const listsRef = useRef<CustomList[]>(lists);
+  listsRef.current = lists;
+
+  const catalogVersionRef = useRef<number>(catalogVersion);
+  catalogVersionRef.current = catalogVersion;
+  const itemsRef = useRef<MediaItem[]>(items);
+  itemsRef.current = items;
+
+  const pendingSaveRef = useRef<{
+    items: MediaItem[];
+    diary: DiaryEntry[];
+    lists: CustomList[];
+    settings: UserSettings;
+    userLists: CustomList[];
+    catalogVersion: number;
+    editorLists: CustomList[];
+  } | null>(null);
+
   useEffect(() => {
-    const snap = loadArchive();
-    const { items: deduped, idRemap } = dedupeItems(snap.items);
-    setItems(deduped);
-    setDiary(
-      idRemap.size > 0
-        ? snap.diary.map((d) => ({ ...d, mediaId: idRemap.get(d.mediaId) || d.mediaId }))
-        : snap.diary
-    );
-    setLists(
-      idRemap.size > 0
-        ? snap.lists.map((l) => ({
-            ...l,
-            itemIds: Array.from(new Set(l.itemIds.map((id) => idRemap.get(id) || id))),
-          }))
-        : snap.lists
-    );
-    const loadedUserLists = ensureFavoritesList(snap.userLists || []);
-    setUserLists(
-      idRemap.size > 0
-        ? loadedUserLists.map((l) => ({
-            ...l,
-            itemIds: Array.from(new Set(l.itemIds.map((id) => idRemap.get(id) || id))),
-          }))
-        : loadedUserLists
-    );
-    setSettings(snap.settings);
-    setEditorLists(Array.isArray(snap.editorLists) ? snap.editorLists : []);
-    setCatalogVersion(snap.catalogVersion ?? CATALOG_VERSION);
-    setHydrated(true);
+    let active = true;
+    loadArchiveAsync().then((snap) => {
+      if (!active) return;
+      const { items: deduped, idRemap } = dedupeItems(snap.items);
+      setItems(deduped);
+      setDiary(
+        idRemap.size > 0
+          ? snap.diary.map((d) => ({ ...d, mediaId: idRemap.get(d.mediaId) || d.mediaId }))
+          : snap.diary
+      );
+      const nextLists =
+        idRemap.size > 0
+          ? snap.lists.map((l) => ({
+              ...l,
+              itemIds: Array.from(new Set(l.itemIds.map((id) => idRemap.get(id) || id))),
+            }))
+          : snap.lists;
+      listsRef.current = nextLists;
+      setLists(nextLists);
+      const loadedUserLists = ensureFavoritesList(snap.userLists || []);
+      setUserLists(
+        idRemap.size > 0
+          ? loadedUserLists.map((l) => ({
+              ...l,
+              itemIds: Array.from(new Set(l.itemIds.map((id) => idRemap.get(id) || id))),
+            }))
+          : loadedUserLists
+      );
+      setSettings(snap.settings);
+      setEditorLists(Array.isArray(snap.editorLists) ? snap.editorLists : []);
+      setCatalogVersion(snap.catalogVersion ?? CATALOG_VERSION);
+      catalogVersionRef.current = snap.catalogVersion ?? CATALOG_VERSION;
+      itemsRef.current = deduped;
+      setHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Persist changes
+  // Debounced persist to IndexedDB (coalesces rapid clicks + flushes on pagehide)
   useEffect(() => {
     if (!hydrated) return;
-    saveArchive(items, diary, lists, settings, userLists, catalogVersion, editorLists);
+    const snap = { items, diary, lists, settings, userLists, catalogVersion, editorLists };
+    pendingSaveRef.current = snap;
+    const timer = window.setTimeout(() => {
+      pendingSaveRef.current = null;
+      void saveArchiveAsync(
+        snap.items,
+        snap.diary,
+        snap.lists,
+        snap.settings,
+        snap.userLists,
+        snap.catalogVersion,
+        snap.editorLists
+      );
+    }, 150);
+    return () => window.clearTimeout(timer);
   }, [hydrated, items, diary, lists, settings, userLists, catalogVersion, editorLists]);
+
+  useEffect(() => {
+    const flush = () => {
+      const snap = pendingSaveRef.current;
+      if (!snap) return;
+      pendingSaveRef.current = null;
+      void saveArchiveAsync(
+        snap.items,
+        snap.diary,
+        snap.lists,
+        snap.settings,
+        snap.userLists,
+        snap.catalogVersion,
+        snap.editorLists
+      );
+    };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
 
   // Global Cmd+K / Ctrl+K shortcut
   useEffect(() => {
@@ -762,7 +822,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
           !meta.configured ||
           !meta.exists ||
           !meta.version ||
-          meta.version <= catalogVersion
+          meta.version <= catalogVersionRef.current
         ) {
           return;
         }
@@ -779,20 +839,19 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
         };
         if (cancelled || !Array.isArray(full.items) || !full.version) return;
 
-        let addedCount = 0;
-        let addedFranchises = 0;
-        setItems((prevItems) => {
-          const merged = mergeCatalogUpdate(
-            prevItems,
-            lists,
-            full.items,
-            Array.isArray(full.lists) ? full.lists : []
-          );
-          addedCount = merged.addedItems;
-          addedFranchises = merged.addedLists;
-          setLists(merged.lists);
-          return merged.items;
-        });
+        const merged = mergeCatalogUpdate(
+          itemsRef.current,
+          listsRef.current,
+          full.items,
+          Array.isArray(full.lists) ? full.lists : []
+        );
+        const addedCount = merged.addedItems;
+        const addedFranchises = merged.addedLists;
+        itemsRef.current = merged.items;
+        listsRef.current = merged.lists;
+        catalogVersionRef.current = full.version;
+        setItems(merged.items);
+        setLists(merged.lists);
         if (Array.isArray(full.editorLists)) {
           setEditorLists(full.editorLists);
         }
