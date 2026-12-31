@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, Plus, Search, Settings, X } from "lucide-react";
+import { Menu, Search, Settings, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { CommandPalette } from "@/components/CommandPalette";
 import { AddMediaModal } from "@/components/AddMediaModal";
@@ -24,7 +24,7 @@ const RIGHT_NAV = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { commandOpen, addModalOpen, setCommandOpen, setAddModalOpen, toasts } = useArchive();
+  const { commandOpen, addModalOpen, setCommandOpen, toasts } = useArchive();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isHome = pathname === "/";
@@ -139,16 +139,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   <Search className="h-4 w-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setAddModalOpen(true)}
-                  className="flex h-8 items-center gap-1 bg-[#bf574f] px-2.5 text-xs font-bold text-[#f6f0df] transition-colors hover:bg-[#9c423b]"
-                  aria-label="Add title"
-                  title="Add movie or series"
-                >
-                  <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-                  <span className="hidden sm:inline">Add</span>
-                </button>
                 <Link
                   href="/settings"
                   className={`hidden h-8 w-8 items-center justify-center rounded-sm transition-colors sm:flex ${
@@ -157,7 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       : "text-[#342821] hover:bg-[#ded2b4] hover:text-[#bf574f]"
                   }`}
                   aria-label="Settings"
-                  title="Settings & Import"
+                  title="Settings"
                 >
                   <Settings className="h-4 w-4" />
                 </Link>
