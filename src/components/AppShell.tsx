@@ -202,7 +202,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {isHome ? (
           children
         ) : (
-          <div className="mx-auto flex w-full max-w-[1220px] flex-1 flex-col px-3 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto flex w-full max-w-[1220px] flex-1 flex-col px-3 pt-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
             {children}
           </div>
         )}
@@ -211,9 +211,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Bottom Tab Bar (phones & tablets; desktop untouched) */}
       <nav
         aria-label="Primary navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-dashed border-[#5c4b3f]/40 bg-[#f6f0df]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_-10px_rgba(36,27,22,0.22)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-dashed border-[#5c4b3f]/40 bg-[#f6f0df]/95 pb-[max(env(safe-area-inset-bottom),1.15rem)] shadow-[0_-6px_18px_-10px_rgba(36,27,22,0.22)] backdrop-blur-md lg:hidden"
       >
-        <div className="mx-auto grid h-[60px] max-w-[640px] grid-cols-7 items-stretch px-0.5">
+        <div className="mx-auto grid h-[54px] max-w-[640px] grid-cols-7 items-stretch px-2.5">
           {MOBILE_LEFT_TABS.map(({ href, label, Icon }) => {
             const active =
               !commandOpen &&
