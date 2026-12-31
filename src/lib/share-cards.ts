@@ -371,9 +371,9 @@ export async function renderRecapStoryCard(
 
   // Top terracotta cinema header band
   ctx.fillStyle = COLORS.red;
-  ctx.fillRect(0, 0, W, 330);
+  ctx.fillRect(0, 0, W, 310);
 
-  drawBrandWordmark(ctx, W / 2, 130, 48, true);
+  drawBrandWordmark(ctx, W / 2, 134, 48, true);
 
   ctx.textAlign = "center";
   ctx.fillStyle = COLORS.paper;
@@ -384,11 +384,7 @@ export async function renderRecapStoryCard(
     headingSize -= 4;
     ctx.font = `900 ${headingSize}px ${FONT_BRAND}`;
   }
-  ctx.fillText(headingText, W / 2, 232);
-
-  ctx.font = `600 22px ${FONT_MONO}`;
-  ctx.fillStyle = "rgba(246, 240, 223, 0.88)";
-  ctx.fillText(opts.subLabel.toUpperCase(), W / 2, 286);
+  ctx.fillText(headingText, W / 2, 240);
 
   // 2x2 Polaroid Poster Grid
   const picked = opts.items.slice(0, 4);
