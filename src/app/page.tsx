@@ -254,17 +254,17 @@ export default function HomePage() {
       </div>
 
       {/* 2. Terracotta Stage — CONTINUE WATCHING (fills remaining desktop viewport cleanly) */}
-      <section className="band-red relative flex flex-1 flex-col justify-center overflow-hidden">
+      <section className="band-red relative flex flex-1 flex-col justify-start overflow-hidden sm:justify-center">
         {activeShow && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-4 -top-8 select-none font-brand text-[180px] font-black leading-none text-[#342821]/[0.1] sm:text-[240px] lg:text-[290px]"
+            className="pointer-events-none absolute -top-2 right-1 select-none font-brand text-[128px] font-black leading-none text-[#342821]/[0.1] sm:-right-4 sm:-top-8 sm:text-[240px] lg:text-[290px]"
           >
             {String(safeIdx + 1).padStart(2, "0")}
           </div>
         )}
 
-        <div className="relative z-10 mx-auto w-full max-w-[1280px] px-3.5 py-3.5 sm:px-6 sm:py-6 lg:px-8">
+        <div className="relative z-10 mx-auto w-full max-w-[1280px] px-3.5 pb-6 pt-4 sm:px-6 sm:py-6 lg:px-8">
           <div className="mb-2.5 flex items-center gap-3 sm:mb-5 sm:gap-4">
             <div className="retro-rule-line-light" />
             <span
@@ -408,7 +408,7 @@ export default function HomePage() {
                         didSwipe.current = false;
                       }
                     }}
-                    className="w-[154px] shrink-0 transition-transform duration-300 hover:scale-[1.03] sm:w-[228px] xl:w-[248px]"
+                    className="w-[216px] shrink-0 transition-transform duration-300 hover:scale-[1.03] sm:w-[228px] xl:w-[248px]"
                   >
                     <CinemaPoster item={activeShow} size="md" />
                   </Link>
