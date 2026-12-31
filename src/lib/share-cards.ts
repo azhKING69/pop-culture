@@ -377,8 +377,14 @@ export async function renderRecapStoryCard(
 
   ctx.textAlign = "center";
   ctx.fillStyle = COLORS.paper;
-  ctx.font = `900 72px ${FONT_BRAND}`;
-  ctx.fillText(opts.heading.toUpperCase(), W / 2, 232);
+  const headingText = (opts.heading || "MY TOP FOUR").toUpperCase();
+  let headingSize = 72;
+  ctx.font = `900 ${headingSize}px ${FONT_BRAND}`;
+  while (headingSize > 38 && ctx.measureText(headingText).width > W - 110) {
+    headingSize -= 4;
+    ctx.font = `900 ${headingSize}px ${FONT_BRAND}`;
+  }
+  ctx.fillText(headingText, W / 2, 232);
 
   ctx.font = `600 22px ${FONT_MONO}`;
   ctx.fillStyle = "rgba(246, 240, 223, 0.88)";

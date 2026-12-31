@@ -1,17 +1,31 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Download, Loader2, Sparkles, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeftRight,
+  ArrowUp,
+  Check,
+  Copy,
+  Download,
+  Loader2,
+  Search,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import type { DiaryEntry, MediaItem } from "@/types/media";
+import { resolvePosterUrl } from "@/lib/poster-url";
 import { renderDiaryEntryTicket, renderRecapStoryCard } from "@/lib/share-cards";
 
 const HANDLE_STORAGE_KEY = "popculture_share_handle_v1";
+const CUSTOM_IDS_STORAGE_KEY = "popculture_share_custom_top4_v1";
+const CUSTOM_HEADING_STORAGE_KEY = "popculture_share_custom_heading_v1";
 
 interface ShareTicketModalProps {
   open: boolean;
   onClose: () => void;
-  /** Pass an entry + item for a 4:5 single-entry ticket, or omit both for a 9:16 Top 4 Story recap */
+  /** Pass an entry + item for a single-entry ticket, or omit both for a Top 4 Story recap */
   entry?: DiaryEntry | null;
   item?: MediaItem | null;
 }
@@ -24,6 +38,7 @@ export function ShareTicketModal({
 }: ShareTicketModalProps) {
   const { items, diary, getById, notify } = useArchive();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const swapInputRef = useRef<HTMLInputElement>(null);
 
   const isSingle = Boolean(entry && item);
 
@@ -36,18 +51,33 @@ export function ShareTicketModal({
   }, [diary]);
 
   const [handle, setHandle] = useState("");
-  const [recapSource, setRecapSource] = useState<"diary" | "favorites">("diary");
+  const [customHeading, setCustomHeading] = useState("");
+  const [recapSource, setRecapSource] = useState<"diary" | "favorites" | "custom">("diary");
   const [recapYear, setRecapYear] = useState<string>("all");
+  const [customIds, setCustomIds] = useState<string[]>([]);
+  const [editingSlot, setEditingSlot] = useState<number | null>(null);
+  const [swapQuery, setSwapQuery] = useState("");
   const [rendering, setRendering] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Load saved handle on open
+  // Load saved preferences on open
   useEffect(() => {
     if (!open) return;
     setCopied(false);
+    setEditingSlot(null);
+    setSwapQuery("");
     try {
-      const saved = window.localStorage.getItem(HANDLE_STORAGE_KEY);
-      if (saved !== null) setHandle(saved);
+      const savedHandle = window.localStorage.getItem(HANDLE_STORAGE_KEY);
+      if (savedHandle !== null) setHandle(savedHandle);
+      const savedHeading = window.localStorage.getItem(CUSTOM_HEADING_STORAGE_KEY);
+      if (savedHeading !== null) setCustomHeading(savedHeading);
+      const rawIds = window.localStorage.getItem(CUSTOM_IDS_STORAGE_KEY);
+      if (rawIds) {
+        const parsed = JSON.parse(rawIds);
+        if (Array.isArray(parsed)) {
+          setCustomIds(parsed.filter((x): x is string => typeof x === "string").slice(0, 4));
+        }
+      }
     } catch {
       // ignore
     }
@@ -58,17 +88,28 @@ export function ShareTicketModal({
   }, [open, isSingle, availableYears, diary.length]);
 
   useEffect(() => {
+    if (editingSlot !== null) {
+      window.setTimeout(() => swapInputRef.current?.focus(), 30);
+    }
+  }, [editingSlot]);
+
+  useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopImmediatePropagation();
-        onClose();
+        if (editingSlot !== null) {
+          setEditingSlot(null);
+          setSwapQuery("");
+        } else {
+          onClose();
+        }
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, onClose]);
+  }, [open, onClose, editingSlot]);
 
   const saveHandle = (val: string) => {
     setHandle(val);
@@ -79,36 +120,44 @@ export function ShareTicketModal({
     }
   };
 
-  // Compute Top 4 items + stats for 9:16 Story card
-  const recapData = useMemo(() => {
-    const ratingsById = new Map<string, number | null>();
-
-    if (recapSource === "favorites") {
-      const favs = items
-        .filter((it) => it.favorite)
-        .sort((a, b) => (b.userRating || b.communityRating) - (a.userRating || a.communityRating));
-      const pool = favs.length > 0 ? favs : [...items].sort((a, b) => b.communityRating - a.communityRating);
-      for (const it of pool) ratingsById.set(it.id, it.userRating);
-      return {
-        heading: "MY TOP FOUR",
-        subLabel: favs.length > 0 ? "FAVORITE PICKS" : "TOP ARCHIVE PICKS",
-        statLine: `${favs.length > 0 ? favs.length : items.length} TITLES CURATED`,
-        items: pool.slice(0, 4),
-        ratingsById,
-      };
+  const saveCustomHeading = (val: string) => {
+    setCustomHeading(val);
+    try {
+      window.localStorage.setItem(CUSTOM_HEADING_STORAGE_KEY, val);
+    } catch {
+      // ignore
     }
+  };
 
+  const persistCustomIds = (ids: string[]) => {
+    const clean = ids.slice(0, 4);
+    setCustomIds(clean);
+    try {
+      window.localStorage.setItem(CUSTOM_IDS_STORAGE_KEY, JSON.stringify(clean));
+    } catch {
+      // ignore
+    }
+  };
+
+  // Auto-computed Diary & Favorites lists
+  const autoDiaryData = useMemo(() => {
+    const ratingsById = new Map<string, number | null>();
     const filteredDiary =
       recapYear === "all"
         ? diary
         : diary.filter((d) => d.watchedDate.startsWith(recapYear));
 
     const rewatchCount = filteredDiary.filter((d) => d.rewatch).length;
+    let movieCount = 0;
+    let seriesCount = 0;
     const bestByMedia = new Map<string, { item: MediaItem; score: number; rating: number | null; date: string }>();
 
     for (const d of filteredDiary) {
       const media = getById(d.mediaId);
       if (!media) continue;
+      if (media.type === "series") seriesCount += 1;
+      else movieCount += 1;
+
       const r = d.rating ?? media.userRating;
       const score = (r ?? 0) * 10 + media.communityRating;
       const prev = bestByMedia.get(media.id);
@@ -131,18 +180,134 @@ export function ShareTicketModal({
       top = [...top, ...fill.slice(0, 4 - top.length)];
     }
 
-    const label = recapYear === "all" ? "MY TOP FOUR" : `${recapYear} IN FILM`;
-    const statParts = [`${filteredDiary.length} LOGGED`];
-    if (rewatchCount > 0) statParts.push(`${rewatchCount} ${rewatchCount === 1 ? "REWATCH" : "REWATCHES"}`);
+    const statParts: string[] = [];
+    if (movieCount > 0) {
+      statParts.push(`${movieCount} ${movieCount === 1 ? "MOVIE" : "MOVIES"}`);
+    }
+    if (seriesCount > 0) {
+      statParts.push(`${seriesCount} ${seriesCount === 1 ? "SERIES" : "SERIES"}`);
+    }
+    if (statParts.length === 0) {
+      statParts.push("0 MOVIES");
+    }
+    if (rewatchCount > 0) {
+      statParts.push(`${rewatchCount} ${rewatchCount === 1 ? "REWATCH" : "REWATCHES"}`);
+    }
 
     return {
-      heading: label,
+      defaultHeading: recapYear === "all" ? "MY TOP FOUR" : `${recapYear} IN FILM`,
       subLabel: "SCREENING DIARY RECAP",
       statLine: statParts.join(" · "),
       items: top,
       ratingsById,
     };
-  }, [recapSource, recapYear, diary, items, getById]);
+  }, [recapYear, diary, items, getById]);
+
+  const autoFavoritesData = useMemo(() => {
+    const ratingsById = new Map<string, number | null>();
+    const favs = items
+      .filter((it) => it.favorite)
+      .sort((a, b) => (b.userRating || b.communityRating) - (a.userRating || a.communityRating));
+    const pool =
+      favs.length > 0
+        ? favs
+        : [...items].sort((a, b) => b.communityRating - a.communityRating);
+    for (const it of pool) ratingsById.set(it.id, it.userRating);
+    return {
+      defaultHeading: "MY TOP FOUR",
+      subLabel: favs.length > 0 ? "FAVORITE PICKS" : "TOP ARCHIVE PICKS",
+      statLine: `${favs.length > 0 ? favs.length : items.length} TITLES CURATED`,
+      items: pool.slice(0, 4),
+      ratingsById,
+    };
+  }, [items]);
+
+  // Active Story card payload
+  const recapData = useMemo(() => {
+    let base = autoDiaryData;
+    if (recapSource === "favorites") {
+      base = autoFavoritesData;
+    } else if (recapSource === "custom") {
+      const resolved = customIds
+        .map((id) => getById(id))
+        .filter((x): x is MediaItem => Boolean(x));
+      const filled =
+        resolved.length >= 4
+          ? resolved.slice(0, 4)
+          : [
+              ...resolved,
+              ...autoFavoritesData.items.filter((x) => !resolved.some((r) => r.id === x.id)),
+            ].slice(0, 4);
+      const ratingsById = new Map<string, number | null>();
+      for (const it of filled) ratingsById.set(it.id, it.userRating);
+      base = {
+        defaultHeading: "MY TOP FOUR",
+        subLabel: "PERSONAL SELECTION",
+        statLine: `${filled.length} PICKS CURATED`,
+        items: filled,
+        ratingsById,
+      };
+    }
+
+    const finalHeading = customHeading.trim() || base.defaultHeading;
+    return {
+      heading: finalHeading,
+      subLabel: base.subLabel,
+      statLine: base.statLine,
+      items: base.items,
+      ratingsById: base.ratingsById,
+    };
+  }, [recapSource, autoDiaryData, autoFavoritesData, customIds, getById, customHeading]);
+
+  const ensureCustomFromCurrent = (): string[] => {
+    if (recapSource === "custom" && customIds.length === 4) return [...customIds];
+    const seed = recapData.items.map((it) => it.id).slice(0, 4);
+    persistCustomIds(seed);
+    setRecapSource("custom");
+    return seed;
+  };
+
+  const handleSelectSource = (src: "diary" | "favorites" | "custom") => {
+    setEditingSlot(null);
+    setSwapQuery("");
+    if (src === "custom" && customIds.length === 0) {
+      persistCustomIds(recapData.items.map((it) => it.id).slice(0, 4));
+    }
+    setRecapSource(src);
+  };
+
+  const moveSlot = (index: number, delta: -1 | 1) => {
+    const next = ensureCustomFromCurrent();
+    const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    persistCustomIds(next);
+  };
+
+  const replaceSlot = (index: number, newId: string) => {
+    const next = ensureCustomFromCurrent();
+    const existingIdx = next.indexOf(newId);
+    if (existingIdx !== -1 && existingIdx !== index) {
+      [next[index], next[existingIdx]] = [next[existingIdx], next[index]];
+    } else {
+      next[index] = newId;
+    }
+    persistCustomIds(next);
+    setEditingSlot(null);
+    setSwapQuery("");
+  };
+
+  const swapResults = useMemo(() => {
+    if (editingSlot === null) return [];
+    const q = swapQuery.trim().toLowerCase();
+    return items
+      .filter((it) => {
+        if (!q) return Boolean(it.posterUrl);
+        return `${it.title} ${it.director} ${it.year}`.toLowerCase().includes(q);
+      })
+      .sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.communityRating - a.communityRating)
+      .slice(0, 12);
+  }, [editingSlot, swapQuery, items]);
 
   // Re-render canvas whenever preview inputs change
   useEffect(() => {
@@ -175,9 +340,10 @@ export function ShareTicketModal({
 
   if (!open) return null;
 
-  const downloadFilename = isSingle && item
-    ? `pop-culture-${item.slug}.png`
-    : `pop-culture-${recapSource === "favorites" ? "top4" : recapYear}-story.png`;
+  const downloadFilename =
+    isSingle && item
+      ? `pop-culture-${item.slug}.png`
+      : `pop-culture-${recapSource === "favorites" ? "top4" : recapSource === "custom" ? "custom" : recapYear}-story.png`;
 
   const handleDownload = () => {
     const canvas = canvasRef.current;
@@ -226,7 +392,7 @@ export function ShareTicketModal({
         aria-modal="true"
         aria-label="Share Card"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-[780px] flex-col overflow-hidden border-2 border-[#342821] bg-[#eae1c9] shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-[820px] flex-col overflow-hidden border-2 border-[#342821] bg-[#eae1c9] shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 bg-[#f6f0df] px-5 py-3.5">
           <div className="flex items-center gap-2">
@@ -245,12 +411,12 @@ export function ShareTicketModal({
           </button>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto p-5 sm:grid-cols-[1fr_240px] sm:p-6">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto p-5 sm:grid-cols-[1fr_280px] sm:p-6">
           {/* Live PNG Canvas Preview */}
           <div className="relative flex items-center justify-center bg-[#dfd4b7] p-4">
             <canvas
               ref={canvasRef}
-              className={`max-h-[62vh] w-auto max-w-full shadow-[0_18px_36px_-14px_rgba(36,27,22,0.45)] ${
+              className={`max-h-[66vh] w-auto max-w-full shadow-[0_18px_36px_-14px_rgba(36,27,22,0.45)] ${
                 isSingle ? "aspect-[4/5]" : "aspect-[9/16]"
               }`}
             />
@@ -262,32 +428,38 @@ export function ShareTicketModal({
           </div>
 
           {/* Controls */}
-          <div className="flex flex-col justify-between space-y-5">
+          <div className="flex min-h-0 flex-col justify-between space-y-4">
             <div className="space-y-4">
               {!isSingle && (
                 <>
+                  {/* Source Tabs: Diary · Favorites · Custom */}
                   <div className="space-y-1.5">
                     <span className="font-ticket text-[10px] font-bold uppercase tracking-[0.1em] text-[#5c4b3f]">
                       Source
                     </span>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {(["diary", "favorites"] as const).map((src) => (
+                    <div className="grid grid-cols-3 gap-1">
+                      {([
+                        ["diary", "Diary"],
+                        ["favorites", "Favorites"],
+                        ["custom", "Custom"],
+                      ] as const).map(([src, label]) => (
                         <button
                           key={src}
                           type="button"
-                          onClick={() => setRecapSource(src)}
+                          onClick={() => handleSelectSource(src)}
                           className={`py-2 text-xs font-bold transition-colors ${
                             recapSource === src
                               ? "bg-[#342821] text-[#eae1c9]"
                               : "border border-[#5c4b3f]/30 bg-[#f6f0df] text-[#342821] hover:border-[#bf574f]"
                           }`}
                         >
-                          {src === "diary" ? "Diary Top 4" : "Favorites"}
+                          {label}
                         </button>
                       ))}
                     </div>
                   </div>
 
+                  {/* Year Selector (only in Diary mode) */}
                   {recapSource === "diary" && availableYears.length > 0 && (
                     <div className="space-y-1.5">
                       <span className="font-ticket text-[10px] font-bold uppercase tracking-[0.1em] text-[#5c4b3f]">
@@ -322,6 +494,167 @@ export function ShareTicketModal({
                       </div>
                     </div>
                   )}
+
+                  {/* 4-Slot Editor (works in any mode; auto-switches to Custom on change) */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-ticket text-[10px] font-bold uppercase tracking-[0.1em] text-[#5c4b3f]">
+                        Slots
+                      </span>
+                      {editingSlot !== null && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingSlot(null);
+                            setSwapQuery("");
+                          }}
+                          className="font-ticket text-[10px] font-bold text-[#bf574f] hover:underline"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+
+                    {editingSlot === null ? (
+                      <div className="space-y-1.5">
+                        {recapData.items.map((it, idx) => {
+                          const thumb = resolvePosterUrl(it.posterUrl);
+                          return (
+                            <div
+                              key={`${it.id}-${idx}`}
+                              className="flex items-center gap-2 border border-[#5c4b3f]/25 bg-[#f6f0df] p-1.5"
+                            >
+                              <span className="w-4 shrink-0 text-center font-ticket text-[10px] font-bold text-[#9e8e7e]">
+                                {idx + 1}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSlot(idx);
+                                  setSwapQuery("");
+                                }}
+                                className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-[#bf574f]"
+                              >
+                                <div className="h-9 w-6 shrink-0 overflow-hidden bg-[#342821]">
+                                  {thumb && (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={thumb}
+                                      alt={it.title}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  )}
+                                </div>
+                                <span className="truncate text-xs font-bold text-[#342821]">
+                                  {it.title}
+                                </span>
+                              </button>
+                              <div className="flex shrink-0 items-center">
+                                <button
+                                  type="button"
+                                  disabled={idx === 0}
+                                  onClick={() => moveSlot(idx, -1)}
+                                  aria-label="Move up"
+                                  className="p-1 text-[#7d6b5c] hover:text-[#342821] disabled:opacity-25"
+                                >
+                                  <ArrowUp className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={idx === recapData.items.length - 1}
+                                  onClick={() => moveSlot(idx, 1)}
+                                  aria-label="Move down"
+                                  className="p-1 text-[#7d6b5c] hover:text-[#342821] disabled:opacity-25"
+                                >
+                                  <ArrowDown className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingSlot(idx);
+                                    setSwapQuery("");
+                                  }}
+                                  aria-label={`Swap slot ${idx + 1}`}
+                                  title="Swap title"
+                                  className="p-1 text-[#3f7d7e] hover:text-[#bf574f]"
+                                >
+                                  <ArrowLeftRight className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7d6b5c]" />
+                          <input
+                            ref={swapInputRef}
+                            value={swapQuery}
+                            onChange={(e) => setSwapQuery(e.target.value)}
+                            placeholder={`Pick slot ${editingSlot + 1}...`}
+                            className="h-8 w-full border border-[#5c4b3f]/35 bg-[#f6f0df] pl-8 pr-2 text-xs text-[#342821] placeholder-[#9e8e7e] focus:border-[#bf574f] focus:outline-none"
+                          />
+                        </div>
+                        <div className="max-h-[168px] space-y-1 overflow-y-auto pr-0.5">
+                          {swapResults.map((cand) => {
+                            const thumb = resolvePosterUrl(cand.posterUrl);
+                            return (
+                              <button
+                                key={cand.id}
+                                type="button"
+                                onClick={() => replaceSlot(editingSlot, cand.id)}
+                                className="flex w-full items-center gap-2 border border-[#5c4b3f]/20 bg-[#f6f0df] p-1.5 text-left hover:border-[#bf574f]"
+                              >
+                                <div className="h-8 w-5 shrink-0 overflow-hidden bg-[#342821]">
+                                  {thumb && (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={thumb}
+                                      alt={cand.title}
+                                      loading="lazy"
+                                      className="h-full w-full object-cover"
+                                    />
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-[11px] font-bold text-[#342821]">
+                                    {cand.title}
+                                  </div>
+                                  <div className="font-ticket text-[9px] text-[#7d6b5c]">
+                                    {cand.year} · {cand.type}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                          {swapResults.length === 0 && (
+                            <p className="py-3 text-center text-[11px] text-[#7d6b5c]">
+                              No matching titles.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Editable Heading */}
+                  <label className="block space-y-1.5">
+                    <span className="font-ticket text-[10px] font-bold uppercase tracking-[0.1em] text-[#5c4b3f]">
+                      Heading
+                    </span>
+                    <input
+                      value={customHeading}
+                      onChange={(e) => saveCustomHeading(e.target.value)}
+                      placeholder={
+                        recapSource === "diary" && recapYear !== "all"
+                          ? `${recapYear} IN FILM`
+                          : "MY TOP FOUR"
+                      }
+                      className="h-9 w-full border border-[#5c4b3f]/35 bg-[#f6f0df] px-3 font-ticket text-xs text-[#342821] placeholder-[#9e8e7e] focus:border-[#bf574f] focus:outline-none"
+                    />
+                  </label>
                 </>
               )}
 
