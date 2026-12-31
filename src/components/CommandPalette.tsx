@@ -148,14 +148,14 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-[#342821]/55 px-4 pt-[8vh] backdrop-blur-[2px] sm:pt-[10vh]"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-[#342821]/55 px-4 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(env(safe-area-inset-bottom)+3.5rem)] backdrop-blur-[2px] sm:pt-[10vh] sm:pb-[10vh]"
       onClick={() => setCommandOpen(false)}
     >
       <div
-        className="w-full max-w-xl overflow-hidden border-2 border-[#342821] bg-[#f6f0df] shadow-2xl"
+        className="flex max-h-full w-full max-w-xl flex-col overflow-hidden border-2 border-[#342821] bg-[#f6f0df] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 border-b border-dashed border-[#5c4b3f]/45 bg-[#eae1c9] px-4 py-3">
+        <div className="flex shrink-0 items-center gap-3 border-b border-dashed border-[#5c4b3f]/45 bg-[#eae1c9] px-4 py-3">
           <Search className="h-4 w-4 shrink-0 text-[#bf574f]" />
           <input
             ref={inputRef}
@@ -173,7 +173,7 @@ export function CommandPalette() {
           </button>
         </div>
 
-        <div className="max-h-[78vh] overflow-y-auto p-3 pb-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-4">
           <button
             type="button"
             onClick={() => {
@@ -261,7 +261,7 @@ export function CommandPalette() {
                         <span className="truncate font-display text-sm font-bold text-[#342821]">
                           {it.title}
                         </span>
-                        <span className="font-ticket text-[10px] text-[#7d6b5c]">
+                        <span className="shrink-0 whitespace-nowrap font-ticket text-[10px] text-[#7d6b5c]">
                           {it.year} · {it.type === "series" ? "Series" : "Movie"}
                         </span>
                       </div>
