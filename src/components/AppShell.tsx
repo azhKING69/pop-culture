@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Global Esc shortcut -> navigate back (unless a modal, dropdown, or input is active)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || e.defaultPrevented) return;
       if (commandOpen || addModalOpen || mobileOpen) {
         if (mobileOpen) setMobileOpen(false);
         return;
