@@ -39,6 +39,7 @@ export function ShareTicketModal({
   const { items, diary, getById, notify } = useArchive();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const swapInputRef = useRef<HTMLInputElement>(null);
+  const renderSeqRef = useRef(0);
 
   const isSingle = Boolean(entry && item);
 
@@ -309,33 +310,39 @@ export function ShareTicketModal({
       .slice(0, 12);
   }, [editingSlot, swapQuery, items]);
 
-  // Re-render canvas whenever preview inputs change
+  // Re-render canvas offscreen with a sequence token so fast edits or initial localStorage hydration
+  // can never overlap two async draws (e.g. "pop-culture" + "@handle") on the same canvas.
   useEffect(() => {
     if (!open || !canvasRef.current) return;
-    let cancelled = false;
+    const seq = ++renderSeqRef.current;
     setRendering(true);
 
     const run = async () => {
-      if (!canvasRef.current) return;
+      const offscreen = document.createElement("canvas");
       if (isSingle && entry && item) {
-        await renderDiaryEntryTicket(canvasRef.current, entry, item, handle);
+        await renderDiaryEntryTicket(offscreen, entry, item, handle);
       } else {
-        await renderRecapStoryCard(canvasRef.current, {
+        await renderRecapStoryCard(offscreen, {
           ...recapData,
           handle,
         });
+      }
+      if (seq !== renderSeqRef.current || !canvasRef.current) return;
+      const target = canvasRef.current;
+      target.width = offscreen.width;
+      target.height = offscreen.height;
+      const ctx = target.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, target.width, target.height);
+        ctx.drawImage(offscreen, 0, 0);
       }
     };
 
     run()
       .catch(() => {})
       .finally(() => {
-        if (!cancelled) setRendering(false);
+        if (seq === renderSeqRef.current) setRendering(false);
       });
-
-    return () => {
-      cancelled = true;
-    };
   }, [open, isSingle, entry, item, handle, recapData]);
 
   if (!open) return null;
@@ -394,10 +401,10 @@ export function ShareTicketModal({
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[92vh] w-full max-w-[820px] flex-col overflow-hidden border-2 border-[#342821] bg-[#eae1c9] shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 bg-[#f6f0df] px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 bg-[#f6f0df] px-4 py-2.5 sm:px-5 sm:py-3.5">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#bf574f]" />
-            <span className="font-brand text-xs font-black uppercase tracking-[0.08em] text-[#342821]">
+            <Sparkles className="h-3.5 w-3.5 text-[#bf574f] sm:h-4 sm:w-4" />
+            <span className="font-brand text-[11px] font-black uppercase tracking-[0.08em] text-[#342821] sm:text-xs">
               {isSingle ? "Share Screening Ticket" : "Share Story Card"}
             </span>
           </div>
@@ -411,12 +418,12 @@ export function ShareTicketModal({
           </button>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-3.5 sm:grid-cols-[1fr_280px] sm:gap-6 sm:p-6">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 sm:grid-cols-[1fr_280px] sm:gap-6 sm:p-6">
           {/* Live PNG Canvas Preview */}
-          <div className="relative flex items-center justify-center bg-[#dfd4b7] p-2.5 sm:p-4">
+          <div className="relative flex items-center justify-center bg-[#dfd4b7] p-2 sm:p-4">
             <canvas
               ref={canvasRef}
-              className={`max-h-[44vh] w-auto max-w-full shadow-[0_18px_36px_-14px_rgba(36,27,22,0.45)] sm:max-h-[66vh] ${
+              className={`max-h-[34vh] w-auto max-w-full shadow-[0_14px_28px_-12px_rgba(36,27,22,0.45)] sm:max-h-[66vh] sm:shadow-[0_18px_36px_-14px_rgba(36,27,22,0.45)] ${
                 isSingle ? "aspect-[4/5]" : "aspect-[9/16]"
               }`}
             />
@@ -428,8 +435,8 @@ export function ShareTicketModal({
           </div>
 
           {/* Controls */}
-          <div className="flex min-h-0 flex-col justify-between space-y-4">
-            <div className="space-y-4">
+          <div className="flex min-h-0 flex-col justify-between space-y-3 sm:space-y-4">
+            <div className="space-y-3 sm:space-y-4">
               {!isSingle && (
                 <>
                   {/* Source Tabs: Diary · Favorites · Custom */}
@@ -516,13 +523,13 @@ export function ShareTicketModal({
                     </div>
 
                     {editingSlot === null ? (
-                      <div className="space-y-1.5">
+                      <div className="space-y-1 sm:space-y-1.5">
                         {recapData.items.map((it, idx) => {
                           const thumb = resolvePosterUrl(it.posterUrl);
                           return (
                             <div
                               key={`${it.id}-${idx}`}
-                              className="flex items-center gap-2 border border-[#5c4b3f]/25 bg-[#f6f0df] p-1.5"
+                              className="flex items-center gap-1.5 border border-[#5c4b3f]/25 bg-[#f6f0df] p-1 sm:gap-2 sm:p-1.5"
                             >
                               <span className="w-4 shrink-0 text-center font-ticket text-[10px] font-bold text-[#9e8e7e]">
                                 {idx + 1}
@@ -535,7 +542,7 @@ export function ShareTicketModal({
                                 }}
                                 className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-[#bf574f]"
                               >
-                                <div className="h-9 w-6 shrink-0 overflow-hidden bg-[#342821]">
+                                <div className="h-7 w-5 shrink-0 overflow-hidden bg-[#342821] sm:h-9 sm:w-6">
                                   {thumb && (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img
@@ -639,50 +646,66 @@ export function ShareTicketModal({
                     )}
                   </div>
 
-                  {/* Editable Heading */}
-                  <label className="block space-y-1.5">
-                    <span className="font-ticket text-[10px] font-bold uppercase tracking-[0.1em] text-[#5c4b3f]">
-                      Heading
-                    </span>
-                    <input
-                      value={customHeading}
-                      onChange={(e) => saveCustomHeading(e.target.value)}
-                      placeholder={
-                        recapSource === "diary" && recapYear !== "all"
-                          ? `${recapYear} IN FILM`
-                          : "MY TOP FOUR"
-                      }
-                      className="h-9 w-full border border-[#5c4b3f]/35 bg-[#f6f0df] px-3 font-ticket text-xs text-[#342821] placeholder-[#9e8e7e] focus:border-[#bf574f] focus:outline-none"
-                    />
-                  </label>
+                  {/* Editable Heading & Handle (side-by-side on mobile, stacked on desktop) */}
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-1 sm:gap-4">
+                    <label className="block space-y-1 sm:space-y-1.5">
+                      <span className="font-ticket text-[9px] font-bold uppercase tracking-[0.08em] text-[#5c4b3f] sm:text-[10px] sm:tracking-[0.1em]">
+                        Heading
+                      </span>
+                      <input
+                        value={customHeading}
+                        onChange={(e) => saveCustomHeading(e.target.value)}
+                        placeholder={
+                          recapSource === "diary" && recapYear !== "all"
+                            ? `${recapYear} IN FILM`
+                            : "MY TOP FOUR"
+                        }
+                        className="h-8 w-full border border-[#5c4b3f]/35 bg-[#f6f0df] px-2 font-ticket text-[11px] text-[#342821] placeholder-[#9e8e7e] focus:border-[#bf574f] focus:outline-none sm:h-9 sm:px-3 sm:text-xs"
+                      />
+                    </label>
+
+                    <label className="block space-y-1 sm:space-y-1.5">
+                      <span className="font-ticket text-[9px] font-bold uppercase tracking-[0.08em] text-[#5c4b3f] sm:text-[10px] sm:tracking-[0.1em]">
+                        Handle
+                      </span>
+                      <input
+                        value={handle}
+                        onChange={(e) => saveHandle(e.target.value)}
+                        placeholder="@yourhandle"
+                        className="h-8 w-full border border-[#5c4b3f]/35 bg-[#f6f0df] px-2 font-ticket text-[11px] text-[#342821] placeholder-[#9e8e7e] focus:border-[#bf574f] focus:outline-none sm:h-9 sm:px-3 sm:text-xs"
+                      />
+                    </label>
+                  </div>
                 </>
               )}
 
-              <label className="block space-y-1.5">
-                <span className="font-ticket text-[10px] font-bold uppercase tracking-[0.1em] text-[#5c4b3f]">
-                  Your Handle (Optional)
-                </span>
-                <input
-                  value={handle}
-                  onChange={(e) => saveHandle(e.target.value)}
-                  placeholder="@yourhandle"
-                  className="h-9 w-full border border-[#5c4b3f]/35 bg-[#f6f0df] px-3 font-ticket text-xs text-[#342821] placeholder-[#9e8e7e] focus:border-[#bf574f] focus:outline-none"
-                />
-              </label>
+              {isSingle && (
+                <label className="block space-y-1 sm:space-y-1.5">
+                  <span className="font-ticket text-[10px] font-bold uppercase tracking-[0.1em] text-[#5c4b3f]">
+                    Your Handle (Optional)
+                  </span>
+                  <input
+                    value={handle}
+                    onChange={(e) => saveHandle(e.target.value)}
+                    placeholder="@yourhandle"
+                    className="h-9 w-full border border-[#5c4b3f]/35 bg-[#f6f0df] px-3 font-ticket text-xs text-[#342821] placeholder-[#9e8e7e] focus:border-[#bf574f] focus:outline-none"
+                  />
+                </label>
+              )}
             </div>
 
-            <div className="space-y-2 border-t border-dashed border-[#5c4b3f]/35 pt-4">
+            <div className="grid grid-cols-2 gap-2 border-t border-dashed border-[#5c4b3f]/35 pt-3 sm:block sm:space-y-2 sm:pt-4">
               <button
                 type="button"
                 onClick={handleDownload}
                 className="ribbon-btn ribbon-btn-red w-full justify-center"
               >
-                <Download className="h-4 w-4" /> Download PNG
+                <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Download
               </button>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="flex h-10 w-full items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#3f7d7e] hover:text-[#3f7d7e]"
+                className="flex h-9 w-full items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#3f7d7e] hover:text-[#3f7d7e] sm:h-10"
               >
                 {copied ? (
                   <>
