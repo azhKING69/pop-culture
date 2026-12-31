@@ -23,7 +23,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="flex min-h-[calc(100svh-172px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col animate-fade-up lg:min-h-[calc(100vh-150px)]">
+    <div className="flex min-h-[calc(100svh-104px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col animate-fade-up lg:min-h-[calc(100vh-150px)]">
       <div className="space-y-5 sm:space-y-8">
         <div className="border-b border-dashed border-[#5c4b3f]/45 pb-3 sm:pb-5">
           <h1 className="font-display text-[26px] font-extrabold leading-none text-[#bf574f] sm:text-5xl">

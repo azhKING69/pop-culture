@@ -99,7 +99,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }`}
     >
       {/* Cream Retro Header with Split Nav & Huge Centered Wordmark (No Logo) */}
-      <header className="sticky top-0 z-40 bg-[#eae1c9] pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pt-0">
+      <header
+        className={`sticky top-0 z-40 bg-[#eae1c9] pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pt-0 ${
+          isHome ? "" : "hidden lg:block"
+        }`}
+      >
         <div className="mx-auto max-w-[1280px] px-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-2 border-b border-dashed border-[#5c4b3f]/45 py-2.5 sm:gap-3 sm:py-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:py-5">
             {/* Left Nav */}
@@ -157,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setCommandOpen(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-sm text-[#342821] transition-colors hover:bg-[#ded2b4] hover:text-[#bf574f]"
+                  className="hidden h-8 w-8 items-center justify-center rounded-sm text-[#342821] transition-colors hover:bg-[#ded2b4] hover:text-[#bf574f] lg:flex"
                   aria-label="Search archive"
                   title="Search (⌘K)"
                 >
@@ -222,7 +226,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {isHome ? (
           children
         ) : (
-          <div className="mx-auto max-w-[1220px] px-3 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-8 lg:pb-8">
+          <div className="mx-auto max-w-[1220px] px-3 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
             {children}
           </div>
         )}
@@ -233,13 +237,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Primary navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-dashed border-[#5c4b3f]/40 bg-[#f6f0df]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_-10px_rgba(36,27,22,0.22)] backdrop-blur-md lg:hidden"
       >
-        <div className="mx-auto grid h-[58px] max-w-[640px] grid-cols-5">
+        <div className="mx-auto grid h-[58px] max-w-[640px] grid-cols-6">
           {MOBILE_TABS.map(({ href, label, Icon }) => {
-            const active = pathname.startsWith(href);
+            const active = !commandOpen && pathname.startsWith(href);
             return (
               <Link
                 key={href}
                 href={href}
+                onClick={() => {
+                  if (commandOpen) setCommandOpen(false);
+                }}
                 className={`relative flex flex-col items-center justify-center gap-1 transition-colors ${
                   active
                     ? "text-[#bf574f]"
@@ -249,19 +256,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-3 top-0 h-[2px] bg-[#bf574f]"
+                    className="absolute inset-x-2 top-0 h-[2px] bg-[#bf574f]"
                   />
                 )}
                 <Icon
-                  className="h-[19px] w-[19px]"
+                  className="h-[18px] w-[18px]"
                   strokeWidth={active ? 2.35 : 1.85}
                 />
-                <span className="font-display text-[9.5px] font-bold leading-none tracking-[0.01em]">
+                <span className="font-display text-[9px] font-bold leading-none tracking-[-0.01em]">
                   {label}
                 </span>
               </Link>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => setCommandOpen(true)}
+            aria-label="Search"
+            className={`relative flex flex-col items-center justify-center gap-1 transition-colors ${
+              commandOpen
+                ? "text-[#bf574f]"
+                : "text-[#6b5a4d] hover:text-[#342821]"
+            }`}
+          >
+            {commandOpen && (
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-2 top-0 h-[2px] bg-[#bf574f]"
+              />
+            )}
+            <Search
+              className="h-[18px] w-[18px]"
+              strokeWidth={commandOpen ? 2.35 : 1.85}
+            />
+            <span className="font-display text-[9px] font-bold leading-none tracking-[-0.01em]">
+              Search
+            </span>
+          </button>
         </div>
       </nav>
 

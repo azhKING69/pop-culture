@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Eye, EyeOff, Film, Loader2, Plus, Search, Sparkles, Tv, X } from "lucide-react";
+import { Bookmark, Check, Eye, EyeOff, Film, Loader2, Plus, Search, Sparkles, Tv, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { CORE_GENRES, type MediaType, type SeasonItem, type WatchStatus } from "@/types/media";
 import { StarRating } from "@/components/StarRating";
@@ -285,8 +285,7 @@ export function AddMediaModal() {
     setQuickAddingKey(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveWithStatus = (targetStatus: WatchStatus) => {
     if (!title.trim()) {
       setError("Search and pick a title above, or tap the eye icon to enter manually.");
       return;
@@ -311,7 +310,7 @@ export function AddMediaModal() {
       communityRating,
       externalId,
       sourceProvider: externalId ? "tmdb" : "manual",
-      status,
+      status: targetStatus,
       userRating,
       seasons: type === "series" ? fetchedSeasons : undefined,
       seasonCount: type === "series" ? parseInt(seasonCount, 10) || 1 : undefined,
@@ -323,21 +322,26 @@ export function AddMediaModal() {
     router.push(`/title/${created.slug}`);
   };
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveWithStatus(status);
+  };
+
   const inputClass =
     "w-full border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-2 text-sm text-[#342821] placeholder-[#948374] focus:border-[#bf574f] focus:outline-none";
 
   return (
     <div
-      className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 px-4 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(env(safe-area-inset-bottom)+3.5rem)] backdrop-blur-[2px] sm:p-4"
       onClick={() => setAddModalOpen(false)}
     >
       <div
-        className="max-h-[90vh] w-full max-w-xl overflow-y-auto border-2 border-[#342821] bg-[#eae1c9] shadow-2xl"
+        className="flex max-h-full w-full max-w-xl flex-col overflow-hidden border-2 border-[#342821] bg-[#eae1c9] shadow-2xl sm:max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header with subtle Eye toggle for manual entry */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-dashed border-[#5c4b3f]/45 bg-[#bf574f] px-6 py-4 text-[#f6f0df]">
-          <h2 className="font-display text-2xl font-extrabold">Add Movie or Series</h2>
+        <div className="flex shrink-0 items-center justify-between border-b border-dashed border-[#5c4b3f]/45 bg-[#bf574f] px-4 py-3 text-[#f6f0df] sm:px-6 sm:py-4">
+          <h2 className="font-display text-lg font-extrabold sm:text-2xl">Add Movie or Series</h2>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -363,7 +367,7 @@ export function AddMediaModal() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-6">
+        <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
           {/* Default Primary: Live Auto-Fill Search Bar (TMDB) */}
           <div className="border-2 border-dashed border-[#3f7d7e] bg-[#f6f0df] p-3.5">
             <div className="mb-2 flex items-center gap-1.5 font-ticket text-[10px] font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
@@ -734,14 +738,23 @@ export function AddMediaModal() {
                 )}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setAddModalOpen(false)}
-                className="px-4 py-2 text-xs font-bold uppercase tracking-[0.08em] text-[#5c4b3f] hover:text-[#342821]"
+                className="px-3 py-2 text-xs font-bold uppercase tracking-[0.08em] text-[#5c4b3f] hover:text-[#342821] sm:px-4"
               >
                 Cancel
               </button>
+              {title.trim() && (
+                <button
+                  type="button"
+                  onClick={() => saveWithStatus("watchlist")}
+                  className="inline-flex h-9 items-center gap-1.5 bg-[#3f7d7e] px-3 text-xs font-bold text-[#f6f0df] transition-colors hover:bg-[#2e5d5e] sm:h-10 sm:px-3.5"
+                >
+                  <Bookmark className="h-3.5 w-3.5" /> + Watchlist
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={!title.trim()}
