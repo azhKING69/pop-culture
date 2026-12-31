@@ -656,21 +656,23 @@ function DiscoverContent() {
         </div>
 
         <div className="grid grid-cols-2 gap-2 border-t border-dashed border-[#5c4b3f]/25 pt-2.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:pt-3.5">
-          <RetroSelect
-            value={statusFilter}
-            onChange={(v) => setStatusFilter(v as "all" | WatchStatus)}
-            className="w-full sm:w-[136px]"
-            ariaLabel="Filter by status"
-            options={[
-              { value: "all", label: "All Statuses" },
-              { value: "archive", label: "In Archive" },
-              { value: "watchlist", label: "Watchlist" },
-              { value: "watching", label: "Watching" },
-              { value: "completed", label: "Completed" },
-              { value: "on_hold", label: "On Hold" },
-              { value: "dropped", label: "Dropped" },
-            ]}
-          />
+          <div className="hidden sm:block">
+            <RetroSelect
+              value={statusFilter}
+              onChange={(v) => setStatusFilter(v as "all" | WatchStatus)}
+              className="w-[136px]"
+              ariaLabel="Filter by status"
+              options={[
+                { value: "all", label: "All Statuses" },
+                { value: "archive", label: "In Archive" },
+                { value: "watchlist", label: "Watchlist" },
+                { value: "watching", label: "Watching" },
+                { value: "completed", label: "Completed" },
+                { value: "on_hold", label: "On Hold" },
+                { value: "dropped", label: "Dropped" },
+              ]}
+            />
+          </div>
 
           <RetroSelect
             value={genreFilter}
@@ -683,16 +685,18 @@ function DiscoverContent() {
             ]}
           />
 
-          <RetroSelect
-            value={decadeFilter}
-            onChange={setDecadeFilter}
-            className="w-full sm:w-[136px]"
-            ariaLabel="Filter by decade"
-            options={[
-              { value: "all", label: "All Decades" },
-              ...allDecades.map((d) => ({ value: d, label: d })),
-            ]}
-          />
+          <div className="hidden sm:block">
+            <RetroSelect
+              value={decadeFilter}
+              onChange={setDecadeFilter}
+              className="w-[136px]"
+              ariaLabel="Filter by decade"
+              options={[
+                { value: "all", label: "All Decades" },
+                ...allDecades.map((d) => ({ value: d, label: d })),
+              ]}
+            />
+          </div>
 
           <RetroSelect
             value={languageFilter}
