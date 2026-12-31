@@ -760,7 +760,7 @@ function DiscoverContent() {
             <button
               type="button"
               onClick={clearFilters}
-              className="col-span-2 inline-flex h-8 items-center justify-center px-2 text-xs font-bold text-[#bf574f] underline underline-offset-4 hover:text-[#9c423b] sm:col-span-1 sm:h-9"
+              className="col-span-2 inline-flex h-8 items-center justify-center px-2 text-xs font-bold text-[#bf574f] underline underline-offset-4 hover:text-[#9c423b] sm:order-3 sm:col-span-1 sm:h-9"
             >
               Reset
             </button>
