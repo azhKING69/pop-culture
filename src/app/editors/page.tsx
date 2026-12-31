@@ -1,8 +1,9 @@
 "use client";
 
 import React, { Suspense, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Heart } from "lucide-react";
+import { ArrowLeft, Heart, Sparkles } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { resolvePosterUrl } from "@/lib/poster-url";
 import { consumeScroll, saveScroll, scrollToY } from "@/lib/nav-state";
@@ -117,10 +118,19 @@ function EditorsListsContent() {
 
   return (
     <div className="space-y-5 animate-fade-up sm:space-y-8">
-      <div className="border-b border-dashed border-[#5c4b3f]/45 pb-3 sm:pb-5">
+      <div className="flex flex-row items-center justify-between gap-2 border-b border-dashed border-[#5c4b3f]/45 pb-3 sm:items-end sm:gap-4 sm:pb-5">
         <h1 className="font-display text-[26px] font-extrabold leading-none text-[#bf574f] sm:text-5xl">
           Editor&apos;s
         </h1>
+        <Link
+          href="/my-lists"
+          aria-label="Back to My Lists"
+          title="Back to My Lists"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 border border-[#342821] bg-[#342821] text-xs font-bold text-[#eae1c9] transition-colors hover:bg-[#5c4b3f] sm:h-10 sm:w-auto sm:px-3.5"
+        >
+          <Sparkles className="h-4 w-4" />
+          <span className="hidden sm:inline">My Lists</span>
+        </Link>
       </div>
 
       {editorLists.length === 0 ? (
