@@ -211,12 +211,12 @@ export default function HomePage() {
   const progress = activeShow ? getSeriesProgress(activeShow) : null;
 
   return (
-    <div className="flex h-[calc(100svh-53px-env(safe-area-inset-top)-20px)] flex-col overflow-hidden animate-fade-up sm:h-auto sm:min-h-[calc(100svh-73px)] sm:overflow-visible lg:min-h-[calc(100vh-73px)]">
+    <div className="flex h-full flex-col overflow-hidden animate-fade-up sm:h-auto sm:min-h-[calc(100svh-73px)] sm:overflow-visible lg:min-h-[calc(100vh-73px)]">
       {/* 1. 35mm Celluloid Filmstrip Marquee */}
       <div className="filmstrip-wrapper relative z-10 w-full shrink-0 overflow-hidden bg-[#241b16]">
-        <div className="filmstrip-sprockets" />
+        <div className="filmstrip-sprockets max-sm:!h-3" />
         <div
-          className="filmstrip-track gap-2 py-2 sm:gap-3.5 sm:py-3"
+          className="filmstrip-track gap-2 py-1.5 sm:gap-3.5 sm:py-3"
           style={{
             animationDuration: `${Math.max(40, Math.round((reelItems.length / 2) * 4.5))}s`,
           }}
@@ -227,7 +227,7 @@ export default function HomePage() {
               <Link
                 key={`${item.id}-${idx}`}
                 href={`/title/${item.slug}?from=home`}
-                className={`group relative w-[112px] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[118px] lg:w-[126px] ${
+                className={`group relative w-[96px] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[118px] lg:w-[126px] ${
                   isActive ? "ring-2 ring-[#eae1c9]" : "opacity-90 hover:opacity-100"
                 }`}
                 title={item.title}
@@ -250,7 +250,7 @@ export default function HomePage() {
             );
           })}
         </div>
-        <div className="filmstrip-sprockets" />
+        <div className="filmstrip-sprockets max-sm:!h-3" />
       </div>
 
       {/* 2. Terracotta Stage — CONTINUE WATCHING (fills remaining desktop viewport cleanly) */}
@@ -265,7 +265,7 @@ export default function HomePage() {
         )}
 
         <div className="relative z-10 mx-auto w-full max-w-[1280px] px-3.5 pb-[calc(62px+env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pt-6 lg:px-8 lg:py-6">
-          <div className="mb-2 flex items-center gap-3 sm:mb-5 sm:gap-4">
+          <div className="mb-1.5 flex items-center gap-3 sm:mb-5 sm:gap-4">
             <div className="retro-rule-line-light" />
             <span
               onClick={handleSecretHeadingClick}
@@ -279,7 +279,7 @@ export default function HomePage() {
           {activeShow && progress ? (
             <div className="grid grid-cols-1 items-center gap-3 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
               {/* Left — Fixed 50% Active Show Info */}
-              <div className="min-w-0 space-y-2 sm:space-y-4 lg:pr-4">
+              <div className="min-w-0 space-y-1.5 sm:space-y-4 lg:pr-4">
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-3">
                   <span className="bg-[#241b16] px-2 py-0.5 font-ticket text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#eae1c9] sm:px-2.5 sm:py-1 sm:text-[10px] sm:tracking-[0.16em]">
                     {activeShow.type === "series" ? "Series" : "Movie"} · {activeShow.year}
@@ -381,7 +381,7 @@ export default function HomePage() {
                       goPrev();
                     }}
                     aria-label="Previous title"
-                    className="z-20 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16] sm:h-8 sm:w-8"
+                    className="z-20 hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16] sm:flex"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -395,7 +395,7 @@ export default function HomePage() {
                         if (didSwipe.current) return;
                         goPrev();
                       }}
-                      className="relative z-0 -mr-7 mt-4 w-[70px] shrink-0 -rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:mr-0 sm:mt-0 sm:w-[112px] sm:-rotate-3 lg:w-[122px] xl:w-[136px]"
+                      className="relative z-0 -mr-9 mt-5 w-[98px] shrink-0 -rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:mr-0 sm:mt-0 sm:w-[112px] sm:-rotate-3 lg:w-[122px] xl:w-[136px]"
                       title={prevShow.title}
                     >
                       <CinemaPoster item={prevShow} size="sm" />
@@ -410,7 +410,7 @@ export default function HomePage() {
                         didSwipe.current = false;
                       }
                     }}
-                    className="relative z-10 w-[120px] shrink-0 transition-transform duration-300 hover:scale-[1.03] sm:w-[228px] xl:w-[248px]"
+                    className="relative z-10 w-[154px] shrink-0 transition-transform duration-300 hover:scale-[1.03] sm:w-[228px] xl:w-[248px]"
                   >
                     <CinemaPoster item={activeShow} size="md" />
                   </Link>
@@ -422,7 +422,7 @@ export default function HomePage() {
                         if (didSwipe.current) return;
                         goNext();
                       }}
-                      className="relative z-0 -ml-7 mt-4 w-[70px] shrink-0 rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:ml-0 sm:mt-0 sm:w-[112px] sm:rotate-3 lg:w-[122px] xl:w-[136px]"
+                      className="relative z-0 -ml-9 mt-5 w-[98px] shrink-0 rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:ml-0 sm:mt-0 sm:w-[112px] sm:rotate-3 lg:w-[122px] xl:w-[136px]"
                       title={nextShow.title}
                     >
                       <CinemaPoster item={nextShow} size="sm" />
@@ -438,7 +438,7 @@ export default function HomePage() {
                       goNext();
                     }}
                     aria-label="Next title"
-                    className="z-20 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16] sm:h-8 sm:w-8"
+                    className="z-20 hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16] sm:flex"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>

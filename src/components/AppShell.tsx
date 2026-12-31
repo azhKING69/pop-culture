@@ -91,7 +91,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="relative z-10 flex min-h-screen flex-col bg-[#eae1c9] text-[#342821]">
+    <div
+      className={`relative z-10 flex flex-col bg-[#eae1c9] text-[#342821] ${
+        isHome
+          ? "h-[100dvh] overflow-hidden overscroll-y-none sm:h-auto sm:min-h-screen sm:overflow-visible"
+          : "min-h-screen"
+      }`}
+    >
       {/* Cream Retro Header with Split Nav & Huge Centered Wordmark (No Logo) */}
       <header className="sticky top-0 z-40 bg-[#eae1c9] pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pt-0">
         <div className="mx-auto max-w-[1280px] px-3 sm:px-6 lg:px-8">
@@ -212,7 +218,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main content: homepage uses full-bleed color bands, inner pages sit on warm cream paper */}
-      <main className="flex-1">
+      <main className={`flex-1 ${isHome ? "min-h-0" : ""}`}>
         {isHome ? (
           children
         ) : (
