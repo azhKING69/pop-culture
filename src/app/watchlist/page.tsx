@@ -273,6 +273,10 @@ function WatchlistContent() {
                   router.replace(`/watchlist?tab=${status}`, { scroll: false });
                 }}
                 className={`ribbon-pill shrink-0 whitespace-nowrap max-sm:!h-7 max-sm:!pl-2.5 max-sm:!pr-4 max-sm:!text-[10.5px] ${
+                  status === "on_hold" || status === "dropped"
+                    ? "hidden sm:inline-flex"
+                    : ""
+                } ${
                   active
                     ? "bg-[#342821] text-[#f6f0df]"
                     : "bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
