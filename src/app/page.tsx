@@ -264,7 +264,7 @@ export default function HomePage() {
           </div>
         )}
 
-        <div className="relative z-10 mx-auto w-full max-w-[1280px] px-3.5 pb-6 pt-4 sm:px-6 sm:py-6 lg:px-8">
+        <div className="relative z-10 mx-auto w-full max-w-[1280px] px-3.5 pb-[calc(4.75rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pt-6 lg:px-8 lg:py-6">
           <div className="mb-2.5 flex items-center gap-3 sm:mb-5 sm:gap-4">
             <div className="retro-rule-line-light" />
             <span

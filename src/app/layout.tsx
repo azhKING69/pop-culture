@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#eae1c9",
+  viewportFit: "cover",
 };
 
 const GOOGLE_FONTS_URL =

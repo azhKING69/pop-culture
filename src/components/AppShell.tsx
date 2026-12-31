@@ -3,7 +3,17 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, Search, Settings, X } from "lucide-react";
+import {
+  Bookmark,
+  BookOpen,
+  Film,
+  FolderHeart,
+  Layers,
+  Menu,
+  Search,
+  Settings,
+  X,
+} from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { CommandPalette } from "@/components/CommandPalette";
 import { AddMediaModal } from "@/components/AddMediaModal";
@@ -19,6 +29,14 @@ const RIGHT_NAV = [
   { href: "/diary", label: "Diary" },
   { href: "/my-lists", label: "My Lists" },
   { href: "/watchlist", label: "Watchlist" },
+];
+
+const MOBILE_TABS = [
+  { href: "/discover", label: "Archive", Icon: Film },
+  { href: "/lists", label: "Franchises", Icon: Layers },
+  { href: "/diary", label: "Diary", Icon: BookOpen },
+  { href: "/my-lists", label: "My Lists", Icon: FolderHeart },
+  { href: "/watchlist", label: "Watchlist", Icon: Bookmark },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -198,18 +216,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {isHome ? (
           children
         ) : (
-          <div className="mx-auto max-w-[1220px] px-3 py-4 sm:px-6 sm:py-8 lg:px-8">
+          <div className="mx-auto max-w-[1220px] px-3 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-8 lg:pb-8">
             {children}
           </div>
         )}
       </main>
+
+      {/* Mobile Bottom Tab Bar (phones & tablets; desktop untouched) */}
+      <nav
+        aria-label="Primary navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-dashed border-[#5c4b3f]/40 bg-[#f6f0df]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_-10px_rgba(36,27,22,0.22)] backdrop-blur-md lg:hidden"
+      >
+        <div className="mx-auto grid h-[58px] max-w-[640px] grid-cols-5">
+          {MOBILE_TABS.map(({ href, label, Icon }) => {
+            const active = pathname.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`relative flex flex-col items-center justify-center gap-1 transition-colors ${
+                  active
+                    ? "text-[#bf574f]"
+                    : "text-[#6b5a4d] hover:text-[#342821]"
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-3 top-0 h-[2px] bg-[#bf574f]"
+                  />
+                )}
+                <Icon
+                  className="h-[19px] w-[19px]"
+                  strokeWidth={active ? 2.35 : 1.85}
+                />
+                <span className="font-display text-[9.5px] font-bold leading-none tracking-[0.01em]">
+                  {label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Global Overlays */}
       <CommandPalette />
       <AddMediaModal />
 
       {/* Toast Notifications */}
-      <div className="pointer-events-none fixed bottom-5 right-5 z-[70] flex flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-[70] flex flex-col gap-2 lg:bottom-5 lg:right-5">
         {toasts.map((toast) => (
           <div
             key={toast.id}
