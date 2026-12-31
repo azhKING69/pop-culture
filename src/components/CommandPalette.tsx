@@ -6,17 +6,6 @@ import { ArrowRight, Heart, Plus, Search, Star, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { saveLastArchiveUrl, saveScroll, saveSearchReturnUrl } from "@/lib/nav-state";
 
-const QUICK_ROUTES = [
-  { href: "/", label: "Home" },
-  { href: "/discover", label: "Archive" },
-  { href: "/lists", label: "Franchises" },
-  { href: "/editors", label: "Editor's" },
-  { href: "/diary", label: "Diary" },
-  { href: "/my-lists", label: "My Lists" },
-  { href: "/watchlist", label: "Watchlist" },
-  { href: "/settings", label: "Settings" },
-];
-
 export function CommandPalette() {
   const router = useRouter();
   const { commandOpen, setCommandOpen, setAddModalOpen, items, lists, peopleIndex, isFavoriteArtist } = useArchive();
@@ -308,24 +297,6 @@ export function CommandPalette() {
               })}
             </div>
           )}
-
-          <div>
-            <div className="px-2 py-1 font-ticket text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d6b5c]">
-              Pages
-            </div>
-            <div className="flex flex-wrap gap-1.5 px-1 pt-1">
-              {QUICK_ROUTES.map(({ href, label }) => (
-                <button
-                  key={href}
-                  type="button"
-                  onClick={() => go(href)}
-                  className="ribbon-pill bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     </div>
