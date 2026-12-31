@@ -231,7 +231,7 @@ export function PickForMeModal({
         aria-modal="true"
         aria-label="Pick for Me"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[680px] overflow-hidden border-2 border-[#342821] bg-[#f6f0df] shadow-[0_28px_60px_-16px_rgba(20,14,10,0.65)] animate-fade-up"
+        className="w-full max-w-[680px] overflow-hidden border-2 border-[#342821] bg-[#f6f0df] shadow-[0_28px_60px_-16px_rgba(20,14,10,0.65)]"
       >
         {/* Ticket Header Strip */}
         <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 bg-[#eae1c9] px-5 py-3.5 sm:px-6">

@@ -328,11 +328,11 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-[#342821]/55 px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+3.5rem)] backdrop-blur-[2px] sm:pt-[10vh] sm:pb-[10vh]"
+      className="modal-backdrop-enter fixed inset-0 z-[60] flex items-start justify-center bg-[#342821]/55 px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+3.5rem)] backdrop-blur-[2px] sm:pt-[10vh] sm:pb-[10vh]"
       onClick={() => setCommandOpen(false)}
     >
       <div
-        className="flex max-h-full w-full max-w-xl flex-col overflow-hidden border-2 border-[#342821] bg-[#f6f0df] shadow-2xl"
+        className="modal-panel-enter flex max-h-full w-full max-w-xl flex-col overflow-hidden border-2 border-[#342821] bg-[#f6f0df] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center gap-3 border-b border-dashed border-[#5c4b3f]/45 bg-[#eae1c9] px-4 py-3">
