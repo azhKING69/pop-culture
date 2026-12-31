@@ -12,6 +12,7 @@ import { consumeScroll, replaceUrlQuietly, saveScroll, scrollToY } from "@/lib/n
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { RetroSelect } from "@/components/RetroSelect";
 import { PickForMeModal } from "@/components/PickForMeModal";
+import { ModalPortal } from "@/components/ModalPortal";
 
 const TABS: WatchStatus[] = ["watchlist", "watching", "completed", "on_hold", "dropped"];
 
@@ -577,18 +578,19 @@ function WatchlistContent() {
 
       {/* Watchlist Add Modal: Default = From Archive, Slider Toggle -> Search TMDB */}
       {pickerOpen && (
-        <div
-          className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4 backdrop-blur-[2px]"
-          onClick={() => setPickerOpen(false)}
-        >
+        <ModalPortal>
           <div
-            className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden border-2 border-[#342821] bg-[#eae1c9] shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-[#342821]/60 p-3 backdrop-blur-[2px] sm:p-4"
+            onClick={() => setPickerOpen(false)}
           >
-            <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/45 bg-[#bf574f] px-6 py-4 text-[#f6f0df]">
-              <h2 className="font-display text-2xl font-extrabold">
-                Add to {STATUS_META[activeTab].label}
-              </h2>
+            <div
+              className="flex max-h-[84dvh] w-full max-w-xl flex-col overflow-hidden border-2 border-[#342821] bg-[#eae1c9] shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex shrink-0 items-center justify-between border-b border-dashed border-[#5c4b3f]/45 bg-[#bf574f] px-4 py-3 text-[#f6f0df] sm:px-6 sm:py-4">
+                <h2 className="font-display text-lg font-extrabold sm:text-2xl">
+                  Add to {STATUS_META[activeTab].label}
+                </h2>
               <button
                 type="button"
                 onClick={() => setPickerOpen(false)}
@@ -760,6 +762,7 @@ function WatchlistContent() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       <PickForMeModal

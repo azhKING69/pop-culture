@@ -13,6 +13,7 @@ import { CinemaPoster } from "@/components/CinemaPoster";
 import { StarRating } from "@/components/StarRating";
 import { RetroSelect } from "@/components/RetroSelect";
 import { ShareTicketModal } from "@/components/ShareTicketModal";
+import { ModalPortal } from "@/components/ModalPortal";
 
 export default function DiaryPage() {
   const router = useRouter();
@@ -266,17 +267,18 @@ export default function DiaryPage() {
       )}
 
       {composerOpen && (
-        <div
-          className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4 backdrop-blur-[2px]"
-          onClick={() => setComposerOpen(false)}
-        >
-          <form
-            onSubmit={handleSubmit}
-            onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden border-2 border-[#342821] bg-[#eae1c9] shadow-2xl"
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-[#342821]/60 p-3 backdrop-blur-[2px] sm:p-4"
+            onClick={() => setComposerOpen(false)}
           >
-            <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/45 bg-[#bf574f] px-6 py-4 text-[#f6f0df]">
-              <h2 className="font-display text-2xl font-extrabold">Log a Watch</h2>
+            <form
+              onSubmit={handleSubmit}
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[84dvh] w-full max-w-lg flex-col overflow-hidden border-2 border-[#342821] bg-[#eae1c9] shadow-2xl"
+            >
+              <div className="flex shrink-0 items-center justify-between border-b border-dashed border-[#5c4b3f]/45 bg-[#bf574f] px-4 py-3 text-[#f6f0df] sm:px-6 sm:py-4">
+                <h2 className="font-display text-lg font-extrabold sm:text-2xl">Log a Watch</h2>
               <button
                 type="button"
                 onClick={() => setComposerOpen(false)}
@@ -399,7 +401,7 @@ export default function DiaryPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 items-end gap-3">
+              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
                 <label className="block space-y-1">
                   <span className="block font-ticket text-[10px] font-bold uppercase text-[#5c4b3f]">Date</span>
                   <input
@@ -480,6 +482,7 @@ export default function DiaryPage() {
             </div>
           </form>
         </div>
+        </ModalPortal>
       )}
 
       <ShareTicketModal

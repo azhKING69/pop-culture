@@ -19,6 +19,7 @@ import { useArchive } from "@/context/ArchiveContext";
 import type { DiaryEntry, MediaItem } from "@/types/media";
 import { resolvePosterUrl } from "@/lib/poster-url";
 import { renderDiaryEntryTicket, renderRecapStoryCard } from "@/lib/share-cards";
+import { ModalPortal } from "@/components/ModalPortal";
 
 const HANDLE_STORAGE_KEY = "popculture_share_handle_v1";
 const CUSTOM_IDS_STORAGE_KEY = "popculture_share_custom_top4_v1";
@@ -420,10 +421,11 @@ export function ShareTicketModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#241b16]/70 p-2.5 backdrop-blur-[3px] sm:p-4"
-      onClick={onClose}
-    >
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-[#241b16]/70 p-2.5 backdrop-blur-[3px] sm:p-4"
+        onClick={onClose}
+      >
       <div
         role="dialog"
         aria-modal="true"
@@ -774,5 +776,6 @@ export function ShareTicketModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

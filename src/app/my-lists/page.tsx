@@ -11,6 +11,7 @@ import { consumeScroll, replaceUrlQuietly, saveScroll, scrollToY } from "@/lib/n
 import type { FavoriteArtist } from "@/types/media";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { MediaCard } from "@/components/MediaCard";
+import { ModalPortal } from "@/components/ModalPortal";
 
 const ARTISTS_VIEW_ID = "__artists__";
 type ArtistFlag = "all" | "actors" | "actresses" | "directors";
@@ -807,15 +808,16 @@ function MyListsContent() {
         )}
 
         {editOpen && !isFavorites && (
-          <div
-            className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4 backdrop-blur-[2px]"
-            onClick={() => setEditOpen(false)}
-          >
-            <form
-              onSubmit={handleSaveEdit}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md space-y-4 border-2 border-[#342821] bg-[#eae1c9] p-6 shadow-2xl"
+          <ModalPortal>
+            <div
+              className="fixed inset-0 z-[75] flex items-center justify-center bg-[#342821]/60 p-3 backdrop-blur-[2px] sm:p-4"
+              onClick={() => setEditOpen(false)}
             >
+              <form
+                onSubmit={handleSaveEdit}
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[84dvh] w-full max-w-md space-y-4 overflow-y-auto border-2 border-[#342821] bg-[#eae1c9] p-5 shadow-2xl sm:p-6"
+              >
               <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 pb-3">
                 <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">Edit List</h2>
                 <button type="button" onClick={() => setEditOpen(false)}>
@@ -855,6 +857,7 @@ function MyListsContent() {
               </div>
             </form>
           </div>
+          </ModalPortal>
         )}
       </div>
     );
@@ -1100,15 +1103,16 @@ function MyListsContent() {
       </div>
 
       {createOpen && (
-        <div
-          className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4 backdrop-blur-[2px]"
-          onClick={() => setCreateOpen(false)}
-        >
-          <form
-            onSubmit={handleCreate}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md space-y-4 border-2 border-[#342821] bg-[#eae1c9] p-6 shadow-2xl"
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-[#342821]/60 p-3 backdrop-blur-[2px] sm:p-4"
+            onClick={() => setCreateOpen(false)}
           >
+            <form
+              onSubmit={handleCreate}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[84dvh] w-full max-w-md space-y-4 overflow-y-auto border-2 border-[#342821] bg-[#eae1c9] p-5 shadow-2xl sm:p-6"
+            >
             <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 pb-3">
               <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">New List</h2>
               <button type="button" onClick={() => setCreateOpen(false)}>
@@ -1148,6 +1152,7 @@ function MyListsContent() {
             </div>
           </form>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

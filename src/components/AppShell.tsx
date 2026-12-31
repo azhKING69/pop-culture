@@ -208,11 +208,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main content: on mobile scrolls cleanly BETWEEN solid top bar and bottom tab bar (zero iOS blur!) */}
       <main
         id="app-scroll"
-        className={`flex min-h-0 flex-1 flex-col lg:overflow-visible ${
-          isHome
-            ? "overflow-hidden"
-            : "overflow-y-auto overscroll-y-contain"
-        }`}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain lg:overflow-visible"
       >
         {isHome ? (
           children

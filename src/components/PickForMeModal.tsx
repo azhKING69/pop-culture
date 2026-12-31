@@ -20,6 +20,7 @@ import type { MediaItem } from "@/types/media";
 import { formatRuntime, slugify } from "@/lib/format";
 import { resolvePosterUrl } from "@/lib/poster-url";
 import { CinemaPoster } from "@/components/CinemaPoster";
+import { ModalPortal } from "@/components/ModalPortal";
 
 interface PickForMeModalProps {
   open: boolean;
@@ -222,10 +223,11 @@ export function PickForMeModal({
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#241b16]/65 p-3 backdrop-blur-[3px] sm:p-4"
-      onClick={onClose}
-    >
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-[#241b16]/65 p-3 backdrop-blur-[3px] sm:p-4"
+        onClick={onClose}
+      >
       <div
         role="dialog"
         aria-modal="true"
@@ -573,5 +575,6 @@ export function PickForMeModal({
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 }

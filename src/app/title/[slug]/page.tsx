@@ -30,6 +30,7 @@ import { CinemaPoster } from "@/components/CinemaPoster";
 import { StarRating } from "@/components/StarRating";
 import { StatusBadge } from "@/components/StatusBadge";
 import { RetroSelect } from "@/components/RetroSelect";
+import { ModalPortal } from "@/components/ModalPortal";
 import { WhereToWatch } from "@/components/WhereToWatch";
 
 export default function TitleDetailPage() {
@@ -933,20 +934,21 @@ export default function TitleDetailPage() {
       )}
 
       {logOpen && (
-        <div
-          className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4"
-          onClick={() => setLogOpen(false)}
-        >
-          <form
-            onSubmit={handleLogSubmit}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md space-y-4 border-2 border-[#342821] bg-[#eae1c9] p-6 shadow-2xl"
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-[#342821]/60 p-3 backdrop-blur-[2px] sm:p-4"
+            onClick={() => setLogOpen(false)}
           >
-            <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 pb-2">
-              <h3 className="font-display text-2xl font-extrabold text-[#bf574f]">Log Watch</h3>
-              <button type="button" onClick={() => setLogOpen(false)}><X className="h-5 w-5" /></button>
-            </div>
-            <div className="grid grid-cols-2 items-end gap-3">
+            <form
+              onSubmit={handleLogSubmit}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[84dvh] w-full max-w-md space-y-4 overflow-y-auto border-2 border-[#342821] bg-[#eae1c9] p-5 shadow-2xl sm:p-6"
+            >
+              <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 pb-2">
+                <h3 className="font-display text-2xl font-extrabold text-[#bf574f]">Log Watch</h3>
+                <button type="button" onClick={() => setLogOpen(false)}><X className="h-5 w-5" /></button>
+              </div>
+              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
               <label className="block space-y-1">
                 <span className="block font-ticket text-[10px] font-bold uppercase text-[#5c4b3f]">
                   Date
@@ -994,18 +996,20 @@ export default function TitleDetailPage() {
             </div>
           </form>
         </div>
+        </ModalPortal>
       )}
 
       {editOpen && (
-        <div
-          className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4"
-          onClick={() => setEditOpen(false)}
-        >
-          <form
-            onSubmit={handleSaveEdit}
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[88vh] w-full max-w-lg space-y-3 overflow-y-auto border-2 border-[#342821] bg-[#eae1c9] p-6 shadow-2xl"
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-[#342821]/60 p-3 backdrop-blur-[2px] sm:p-4"
+            onClick={() => setEditOpen(false)}
           >
+            <form
+              onSubmit={handleSaveEdit}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[84dvh] w-full max-w-lg space-y-3 overflow-y-auto border-2 border-[#342821] bg-[#eae1c9] p-5 shadow-2xl sm:p-6"
+            >
             <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 pb-2">
               <h3 className="font-display text-2xl font-extrabold text-[#bf574f]">Edit Title</h3>
               <button type="button" onClick={() => setEditOpen(false)}><X className="h-5 w-5" /></button>
@@ -1025,6 +1029,7 @@ export default function TitleDetailPage() {
             </div>
           </form>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

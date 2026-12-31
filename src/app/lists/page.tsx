@@ -7,6 +7,7 @@ import { useArchive } from "@/context/ArchiveContext";
 import { resolvePosterUrl } from "@/lib/poster-url";
 import { consumeScroll, saveScroll, scrollToY } from "@/lib/nav-state";
 import { MediaCard } from "@/components/MediaCard";
+import { ModalPortal } from "@/components/ModalPortal";
 
 function ListsContent() {
   const router = useRouter();
@@ -352,15 +353,16 @@ function ListsContent() {
         )}
 
         {editOpen && (
-          <div
-            className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4 backdrop-blur-[2px]"
-            onClick={() => setEditOpen(false)}
-          >
-            <form
-              onSubmit={handleSaveEdit}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md space-y-4 border-2 border-[#342821] bg-[#eae1c9] p-6 shadow-2xl"
+          <ModalPortal>
+            <div
+              className="fixed inset-0 z-[75] flex items-center justify-center bg-[#342821]/60 p-3 backdrop-blur-[2px] sm:p-4"
+              onClick={() => setEditOpen(false)}
             >
+              <form
+                onSubmit={handleSaveEdit}
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[84dvh] w-full max-w-md space-y-4 overflow-y-auto border-2 border-[#342821] bg-[#eae1c9] p-5 shadow-2xl sm:p-6"
+              >
               <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 pb-3">
                 <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">Edit Franchise</h2>
                 <button type="button" onClick={() => setEditOpen(false)}>
@@ -396,6 +398,7 @@ function ListsContent() {
               </div>
             </form>
           </div>
+          </ModalPortal>
         )}
       </div>
     );
@@ -529,15 +532,16 @@ function ListsContent() {
       </div>
 
       {createOpen && (
-        <div
-          className="fixed inset-0 z-[65] flex items-center justify-center bg-[#342821]/60 p-4 backdrop-blur-[2px]"
-          onClick={() => setCreateOpen(false)}
-        >
-          <form
-            onSubmit={handleCreate}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md space-y-4 border-2 border-[#342821] bg-[#eae1c9] p-6 shadow-2xl"
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-[#342821]/60 p-3 backdrop-blur-[2px] sm:p-4"
+            onClick={() => setCreateOpen(false)}
           >
+            <form
+              onSubmit={handleCreate}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[84dvh] w-full max-w-md space-y-4 overflow-y-auto border-2 border-[#342821] bg-[#eae1c9] p-5 shadow-2xl sm:p-6"
+            >
             <div className="flex items-center justify-between border-b border-dashed border-[#5c4b3f]/40 pb-3">
               <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">New Franchise</h2>
               <button type="button" onClick={() => setCreateOpen(false)}>
@@ -573,6 +577,7 @@ function ListsContent() {
             </div>
           </form>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

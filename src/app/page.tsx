@@ -324,7 +324,7 @@ export default function HomePage() {
               <Link
                 key={`${item.id}-${idx}`}
                 href={`/title/${item.slug}?from=home`}
-                className={`group relative w-[136px] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[118px] lg:w-[126px] ${
+                className={`group relative w-[clamp(88px,15.5dvh,136px)] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[clamp(96px,15dvh,126px)] ${
                   isActive ? "ring-2 ring-[#eae1c9]" : "opacity-90 hover:opacity-100"
                 }`}
                 title={item.title}
@@ -496,7 +496,7 @@ export default function HomePage() {
                   </button>
                 )}
 
-                <div className="relative flex h-[230px] w-full max-w-[330px] items-center justify-center sm:h-[360px] sm:max-w-[460px] xl:h-[390px] xl:max-w-[500px]">
+                <div className="relative flex h-[clamp(165px,27dvh,230px)] w-full max-w-[330px] items-center justify-center sm:h-[clamp(260px,42dvh,360px)] sm:max-w-[460px] xl:h-[clamp(290px,44dvh,390px)] xl:max-w-[500px]">
                   {watchingNow.map((show, idx) => {
                     const offset = getCircularOffset(idx, safeIdx, watchingNow.length);
                     const p = Math.max(-1, Math.min(1, dragX / 120));
@@ -561,7 +561,7 @@ export default function HomePage() {
                           transition: transitionStyle,
                           pointerEvents: isVisible ? "auto" : "none",
                         }}
-                        className="absolute w-[144px] will-change-transform sm:w-[224px] xl:w-[244px]"
+                        className="absolute w-[clamp(106px,17dvh,144px)] will-change-transform sm:w-[clamp(168px,26dvh,224px)] xl:w-[clamp(186px,28dvh,244px)]"
                       >
                         {offset === 0 ? (
                           <Link
@@ -612,15 +612,15 @@ export default function HomePage() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
-              <div className="min-w-0 space-y-4 lg:pr-4">
-                <h1 className="font-brand text-2xl font-black uppercase leading-[1.04] text-[#f6f0df] sm:text-5xl">
+            <div className="grid grid-cols-1 items-center gap-3 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
+              <div className="min-w-0 space-y-2 sm:space-y-4 lg:pr-4">
+                <h1 className="font-brand text-[19px] font-black uppercase leading-[1.04] text-[#f6f0df] sm:text-4xl lg:text-5xl">
                   Nothing Playing Yet
                 </h1>
-                <p className="max-w-lg text-sm leading-relaxed text-[#f6f0df]/90 sm:text-[15px]">
+                <p className="max-w-lg text-[12px] leading-snug text-[#f6f0df]/90 sm:text-[15px] sm:leading-relaxed">
                   Pick a show from the filmstrip above or visit your Watchlist to mark what you&apos;re watching.
                 </p>
-                <div className="flex flex-wrap items-center gap-3 pt-2">
+                <div className="flex flex-wrap items-center gap-2 pt-0.5 sm:gap-3 sm:pt-2">
                   <Link href="/discover" className="ribbon-btn ribbon-btn-cream">
                     Open Archive <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
@@ -637,10 +637,10 @@ export default function HomePage() {
                     href={`/title/${show.slug}?from=home`}
                     className={`shrink-0 transition-transform duration-200 hover:-translate-y-1.5 ${
                       i === 1
-                        ? "relative z-10 w-[154px] sm:w-[248px] lg:w-[268px]"
+                        ? "relative z-10 w-[clamp(108px,17dvh,154px)] sm:w-[clamp(176px,27dvh,248px)] lg:w-[clamp(192px,29dvh,268px)]"
                         : i === 0
-                        ? "relative z-0 -mr-6 mt-4 w-[88px] -rotate-6 opacity-90 sm:mr-0 sm:mt-0 sm:w-[150px] sm:rotate-0 sm:opacity-92 lg:w-[168px]"
-                        : "relative z-0 -ml-6 mt-4 w-[88px] rotate-6 opacity-90 sm:ml-0 sm:mt-0 sm:w-[150px] sm:rotate-0 sm:opacity-92 lg:w-[168px]"
+                        ? "relative z-0 -mr-6 mt-4 w-[clamp(66px,10.5dvh,92px)] -rotate-6 opacity-90 sm:mr-0 sm:mt-0 sm:w-[clamp(112px,17dvh,150px)] sm:rotate-0 sm:opacity-92 lg:w-[clamp(124px,19dvh,168px)]"
+                        : "relative z-0 -ml-6 mt-4 w-[clamp(66px,10.5dvh,92px)] rotate-6 opacity-90 sm:ml-0 sm:mt-0 sm:w-[clamp(112px,17dvh,150px)] sm:rotate-0 sm:opacity-92 lg:w-[clamp(124px,19dvh,168px)]"
                     }`}
                   >
                     <CinemaPoster item={show} size={i === 1 ? "md" : "sm"} />
