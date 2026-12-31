@@ -71,7 +71,7 @@ export function CommandPalette() {
     if (q.length < 2) return [];
     return peopleIndex
       .filter((p) => p.name.toLowerCase().includes(q))
-      .slice(0, 5);
+      .slice(0, 3);
   }, [peopleIndex, query]);
 
   const matchedLists = useMemo(() => {
@@ -84,14 +84,14 @@ export function CommandPalette() {
 
   const allResults = useMemo(() => {
     const res: Array<{ key: string; href: string }> = [];
-    for (const it of matchedItems) {
-      res.push({ key: `item:${it.id}`, href: `/title/${it.slug}?from=search` });
-    }
     for (const p of matchedPeople) {
       res.push({
         key: `person:${p.slug}`,
         href: `/person/${p.slug}?name=${encodeURIComponent(p.name)}&from=search`,
       });
+    }
+    for (const it of matchedItems) {
+      res.push({ key: `item:${it.id}`, href: `/title/${it.slug}?from=search` });
     }
     for (const l of matchedLists) {
       res.push({ key: `list:${l.id}`, href: `/lists?list=${encodeURIComponent(l.id)}` });
@@ -189,51 +189,6 @@ export function CommandPalette() {
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
 
-          {matchedItems.length > 0 && (
-            <div className="mb-3">
-              <div className="px-2 py-1 font-ticket text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d6b5c]">
-                {query ? "Matching Titles" : "Recent Archive"}
-              </div>
-              {matchedItems.map((it) => {
-                const idx = rowCursor++;
-                const isActive = idx === activeIndex;
-                return (
-                  <button
-                    key={it.id}
-                    type="button"
-                    onMouseEnter={() => setActiveIndex(idx)}
-                    onClick={() => go(`/title/${it.slug}?from=search`, true)}
-                    className={`flex w-full items-center justify-between gap-3 px-2 py-2 text-left transition-colors ${
-                      isActive ? "bg-[#eae1c9]" : "hover:bg-[#eae1c9]"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-baseline gap-2">
-                        <span className="truncate font-display text-sm font-bold text-[#342821]">
-                          {it.title}
-                        </span>
-                        <span className="font-ticket text-[10px] text-[#7d6b5c]">
-                          {it.year} · {it.type === "series" ? "Series" : "Movie"}
-                        </span>
-                      </div>
-                      <p className="truncate text-xs text-[#5c4b3f]">{it.director}</p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1 font-ticket text-xs font-bold text-[#bf574f]">
-                      {it.communityRating > 0 ? (
-                        <>
-                          <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
-                          {it.communityRating.toFixed(1)}
-                        </>
-                      ) : (
-                        <span className="text-[#9e8e7e]">—</span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
           {matchedPeople.length > 0 && (
             <div className="mb-3">
               <div className="px-2 py-1 font-ticket text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d6b5c]">
@@ -277,6 +232,51 @@ export function CommandPalette() {
                     <span className="shrink-0 font-ticket text-[10px] text-[#5c4b3f]">
                       {p.totalCount} {p.totalCount === 1 ? "title" : "titles"}
                     </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {matchedItems.length > 0 && (
+            <div className="mb-3">
+              <div className="px-2 py-1 font-ticket text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d6b5c]">
+                {query ? "Matching Titles" : "Recent Archive"}
+              </div>
+              {matchedItems.map((it) => {
+                const idx = rowCursor++;
+                const isActive = idx === activeIndex;
+                return (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => go(`/title/${it.slug}?from=search`, true)}
+                    className={`flex w-full items-center justify-between gap-3 px-2 py-2 text-left transition-colors ${
+                      isActive ? "bg-[#eae1c9]" : "hover:bg-[#eae1c9]"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2">
+                        <span className="truncate font-display text-sm font-bold text-[#342821]">
+                          {it.title}
+                        </span>
+                        <span className="font-ticket text-[10px] text-[#7d6b5c]">
+                          {it.year} · {it.type === "series" ? "Series" : "Movie"}
+                        </span>
+                      </div>
+                      <p className="truncate text-xs text-[#5c4b3f]">{it.director}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1 font-ticket text-xs font-bold text-[#bf574f]">
+                      {it.communityRating > 0 ? (
+                        <>
+                          <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
+                          {it.communityRating.toFixed(1)}
+                        </>
+                      ) : (
+                        <span className="text-[#9e8e7e]">—</span>
+                      )}
+                    </div>
                   </button>
                 );
               })}
