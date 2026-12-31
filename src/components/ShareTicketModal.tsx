@@ -11,6 +11,7 @@ import {
   Edit3,
   Loader2,
   Search,
+  Share,
   Sparkles,
   X,
 } from "lucide-react";
@@ -394,6 +395,30 @@ export function ShareTicketModal({
     }
   };
 
+  const handleNativeShare = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    try {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/png")
+      );
+      if (!blob) throw new Error("no blob");
+      const file = new File([blob], downloadFilename, { type: "image/png" });
+      if (
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function" &&
+        (!navigator.canShare || navigator.canShare({ files: [file] }))
+      ) {
+        await navigator.share({ files: [file] });
+        return;
+      }
+      await handleCopy();
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      await handleCopy();
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center bg-[#241b16]/70 p-2.5 backdrop-blur-[3px] sm:p-4"
@@ -711,8 +736,15 @@ export function ShareTicketModal({
               </button>
               <button
                 type="button"
+                onClick={handleNativeShare}
+                className="flex h-9 flex-1 items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#3f7d7e] hover:text-[#3f7d7e] sm:hidden"
+              >
+                <Share className="h-3.5 w-3.5" /> Share
+              </button>
+              <button
+                type="button"
                 onClick={handleCopy}
-                className="flex h-9 flex-1 items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#3f7d7e] hover:text-[#3f7d7e] sm:h-10 sm:w-full"
+                className="hidden h-10 w-full items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#3f7d7e] hover:text-[#3f7d7e] sm:flex"
               >
                 {copied ? (
                   <>
@@ -720,8 +752,7 @@ export function ShareTicketModal({
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5" /> Copy
-                    <span className="hidden sm:inline"> Image</span>
+                    <Copy className="h-3.5 w-3.5" /> Copy Image
                   </>
                 )}
               </button>
