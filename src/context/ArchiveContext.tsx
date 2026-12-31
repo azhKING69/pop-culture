@@ -939,12 +939,19 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
         const full = await fetchRemoteCatalogChunked(meta);
         if (cancelled || !full || !full.exists || !full.version) return;
 
+        const removedSet = new Set(Array.isArray(meta.removedIds) ? meta.removedIds : []);
+        const filteredExisting =
+          removedSet.size > 0
+            ? itemsRef.current.filter((it) => !removedSet.has(it.id))
+            : itemsRef.current;
+
         const merged = mergeCatalogUpdate(
-          itemsRef.current,
+          filteredExisting,
           listsRef.current,
           full.items,
           full.lists
         );
+        const removedCount = itemsRef.current.length - filteredExisting.length;
         const addedCount = merged.addedItems;
         const addedFranchises = merged.addedLists;
         itemsRef.current = merged.items;
@@ -954,12 +961,22 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
         setLists(merged.lists);
         setEditorLists(full.editorLists);
         setCatalogVersion(full.version);
-        if (addedCount > 0 || addedFranchises > 0) {
+        if (removedSet.size > 0) {
+          setDiary((prev) => prev.filter((d) => !removedSet.has(d.mediaId)));
+          setUserLists((prev) =>
+            prev.map((l) => ({
+              ...l,
+              itemIds: l.itemIds.filter((id) => !removedSet.has(id)),
+            }))
+          );
+        }
+        if (addedCount > 0 || addedFranchises > 0 || removedCount > 0) {
           const parts: string[] = [];
-          if (addedCount > 0) parts.push(`${addedCount} new ${addedCount === 1 ? "title" : "titles"}`);
+          if (addedCount > 0) parts.push(`+${addedCount} new ${addedCount === 1 ? "title" : "titles"}`);
           if (addedFranchises > 0)
-            parts.push(`${addedFranchises} ${addedFranchises === 1 ? "franchise" : "franchises"}`);
-          notify(`Catalog synced · +${parts.join(", ")}`, "emerald");
+            parts.push(`+${addedFranchises} ${addedFranchises === 1 ? "franchise" : "franchises"}`);
+          if (removedCount > 0) parts.push(`-${removedCount} removed`);
+          notify(`Catalog synced · ${parts.join(", ")}`, "emerald");
         }
       } catch {
         // Offline or server unavailable — keep using fast local cache

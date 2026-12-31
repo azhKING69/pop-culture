@@ -15,6 +15,7 @@ export interface RemoteCatalogMeta {
   exists?: boolean;
   version?: number;
   chunkCount?: number;
+  removedIds?: string[];
 }
 
 /**

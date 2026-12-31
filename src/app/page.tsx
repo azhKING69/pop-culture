@@ -10,7 +10,7 @@ import { CinemaPoster } from "@/components/CinemaPoster";
 import { AdminPublishModal } from "@/components/AdminPublishModal";
 
 export default function HomePage() {
-  const { items, toggleEpisode, setStatus } = useArchive();
+  const { items, lists, editorLists, toggleEpisode, setStatus } = useArchive();
   const [activeWatchIdx, setActiveWatchIdx] = useState(0);
   const [adminOpen, setAdminOpen] = useState(false);
   const secretClicksRef = useRef<{ count: number; lastAt: number }>({
@@ -39,13 +39,84 @@ export default function HomePage() {
     [items]
   );
 
-  const topFifty = useMemo(
-    () =>
-      [...items]
-        .sort((a, b) => b.communityRating - a.communityRating)
-        .slice(0, 50),
-    [items]
-  );
+  const curatedIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const l of [...lists, ...editorLists]) {
+      for (const id of l.itemIds || []) set.add(id);
+    }
+    return set;
+  }, [lists, editorLists]);
+
+  // Curated 50-poster mix: critically acclaimed English classics + standout latest hits (no obscure 1-vote noise)
+  const topFifty = useMemo(() => {
+    const isEnglish = (lang: string) => (lang || "").toLowerCase().includes("english");
+    const isImdb = (ext?: string) => Boolean(ext && /^tt\d+$/.test(ext));
+    const isHandCuratedSeries = (it: (typeof items)[number]) =>
+      it.type === "series" &&
+      Boolean(it.posterUrl) &&
+      !it.backdropUrl &&
+      isImdb(it.externalId) &&
+      (it.synopsis || "").length >= 80 &&
+      it.communityRating >= 8.0 &&
+      it.communityRating <= 9.6;
+
+    const isEligible = (it: (typeof items)[number]) => {
+      if (!it.posterUrl || !it.director || it.director === "Unknown") return false;
+      if ((it.synopsis || "").length < 60) return false;
+      if (it.year > 2026) return false;
+      if (it.year === 2026 && !curatedIds.has(it.id)) return false;
+
+      // Always welcome our hand-curated classic series (Breaking Bad, Chernobyl, Sopranos, etc.)
+      if (isHandCuratedSeries(it)) return true;
+
+      if (it.communityRating < 7.6 || it.communityRating > 9.1) return false;
+      if (!it.backdropUrl || (it.cast || []).length < 5) return false;
+
+      // Mainly English, curated franchises/editor's, or universally acclaimed IMDb landmarks
+      return (
+        curatedIds.has(it.id) ||
+        isEnglish(it.language) ||
+        (isImdb(it.externalId) && it.communityRating >= 8.4 && Boolean(it.tagline))
+      );
+    };
+
+    const score = (it: (typeof items)[number]) => {
+      let s = it.communityRating * 10;
+      if (curatedIds.has(it.id)) s += 3;
+      if (isEnglish(it.language)) s += 3.5;
+      if (isImdb(it.externalId)) s += 1.5;
+      if (it.tagline && it.tagline.length > 5) s += 1;
+      if (isHandCuratedSeries(it)) s += 2;
+      if (it.genres.includes("Animation") && !curatedIds.has(it.id)) s -= 4;
+      if (it.genres.includes("Documentary")) s -= 6;
+      if (it.genres.includes("Musical") && !curatedIds.has(it.id)) s -= 4;
+      return s;
+    };
+
+    const pool = items.filter(isEligible);
+    const picked: (typeof items)[number][] = [];
+    const used = new Set<string>();
+    const take = (arr: (typeof items)[number][], limit: number) => {
+      for (const it of arr) {
+        if (picked.length >= 50 || limit <= 0) break;
+        if (used.has(it.id)) continue;
+        used.add(it.id);
+        picked.push(it);
+        limit -= 1;
+      }
+    };
+
+    take(pool.filter((i) => i.type === "movie" && i.year < 2023).sort((a, b) => score(b) - score(a)), 22);
+    take(pool.filter((i) => i.type === "series" && i.year < 2023).sort((a, b) => score(b) - score(a)), 14);
+    take(pool.filter((i) => i.type === "movie" && i.year >= 2023).sort((a, b) => score(b) - score(a)), 9);
+    take(pool.filter((i) => i.type === "series" && i.year >= 2023).sort((a, b) => score(b) - score(a)), 5);
+
+    // Top up cleanly if any bucket ran short
+    if (picked.length < 50) {
+      take([...pool].sort((a, b) => score(b) - score(a)), 50 - picked.length);
+    }
+    return picked;
+  }, [items, curatedIds]);
 
   const [shuffledIds, setShuffledIds] = useState<string[]>([]);
   const itemIdsKey = useMemo(

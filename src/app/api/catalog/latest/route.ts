@@ -99,11 +99,13 @@ export async function GET(req: NextRequest) {
       itemCount?: number;
       franchiseCount?: number;
       editorListCount?: number;
+      removedIds?: string[];
       updatedAt?: string;
     };
 
     const version = Number(meta.version) || CATALOG_VERSION;
     const chunkCount = Math.max(0, Number(meta.chunkCount) || 0);
+    const removedIds = Array.isArray(meta.removedIds) ? meta.removedIds : [];
 
     if (metaOnly) {
       return NextResponse.json(
@@ -115,6 +117,7 @@ export async function GET(req: NextRequest) {
           itemCount: meta.itemCount ?? 0,
           franchiseCount: meta.franchiseCount ?? 0,
           editorListCount: meta.editorListCount ?? 0,
+          ...(removedIds.length > 0 ? { removedIds } : {}),
           updatedAt: meta.updatedAt || null,
         },
         { headers: { "Cache-Control": "no-store" } }
