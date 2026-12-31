@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Check, Edit3, Heart, Plus, Search, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, Check, Edit3, Heart, Plus, Search, Sparkles, Trash2, Users, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { FAVORITES_LIST_ID } from "@/lib/storage";
 import { resolvePosterUrl } from "@/lib/poster-url";
@@ -824,21 +824,32 @@ function MyListsContent() {
         <h1 className="font-display text-[26px] font-extrabold leading-none text-[#bf574f] sm:text-5xl">
           My Lists
         </h1>
-        <button
-          type="button"
-          onClick={() => {
-            setName("");
-            setSubtitle("");
-            setDescription("");
-            setCreateOpen(true);
-          }}
-          aria-label="New List"
-          title="New List"
-          className="ribbon-btn ribbon-btn-red ribbon-icon-mobile shrink-0"
-        >
-          <Plus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-          <span className="hidden sm:inline">New List</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <Link
+            href="/editors"
+            aria-label="Editor's Lists"
+            title="Editor's Lists"
+            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#bf574f] hover:text-[#bf574f] sm:h-10 sm:w-auto sm:px-3.5"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span className="hidden sm:inline">Editor&apos;s</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setName("");
+              setSubtitle("");
+              setDescription("");
+              setCreateOpen(true);
+            }}
+            aria-label="New List"
+            title="New List"
+            className="ribbon-btn ribbon-btn-red ribbon-icon-mobile shrink-0"
+          >
+            <Plus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">New List</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
