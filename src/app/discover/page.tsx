@@ -1,12 +1,21 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Grid3X3, Heart, List, Plus, Search, Star, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import type { WatchStatus } from "@/types/media";
 import { formatRuntime, getDecade } from "@/lib/format";
+import {
+  clearNavState,
+  consumeScroll,
+  readNavState,
+  replaceUrlQuietly,
+  saveLastArchiveUrl,
+  saveNavState,
+  saveScroll,
+} from "@/lib/nav-state";
 import { MediaCard } from "@/components/MediaCard";
 import { RetroSelect } from "@/components/RetroSelect";
 
@@ -17,10 +26,82 @@ const SHARED_PROVIDERS_CACHE_KEY = "popculture_shared_providers_in_v1";
 const PROVIDERS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const SHARED_PROVIDERS_TTL_MS = 6 * 60 * 60 * 1000;
 const PAGE_SIZE = 50;
+const DISCOVER_STATE_KEY = "discover";
+const VALID_STATUSES: ReadonlySet<string> = new Set([
+  "all",
+  "archive",
+  "watchlist",
+  "watching",
+  "completed",
+  "on_hold",
+  "dropped",
+]);
+const VALID_SORTS: ReadonlySet<string> = new Set(["rating", "year", "title", "added", "runtime"]);
 
 interface CachedProviderEntry {
   names: string[];
   updatedAt: number;
+}
+
+interface DiscoverSavedState {
+  url: string;
+  visibleCount: number;
+}
+
+function normalizeProviderName(raw: string): string {
+  const name = raw.trim();
+  if (
+    name === "Amazon Prime Video with Ads" ||
+    name === "Amazon Prime Video Free with Ads"
+  ) {
+    return "Amazon Prime Video";
+  }
+  return name;
+}
+
+function splitLanguages(raw: string): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[,;/]+/)) {
+    let label = part.trim();
+    if (!label) continue;
+    const lower = label.toLowerCase();
+    if (lower === "unknown" || lower === "no language" || lower === "n/a") continue;
+    if (lower === "bangla") label = "Bengali";
+    const key = label.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(label);
+    }
+  }
+  return out;
+}
+
+function buildDiscoverUrl(params: {
+  type: "movie" | "series";
+  q: string;
+  status: "all" | WatchStatus;
+  genre: string;
+  decade: string;
+  language: string;
+  provider: string;
+  fav: boolean;
+  sort: SortKey;
+  view: "grid" | "table";
+}): string {
+  const sp = new URLSearchParams();
+  sp.set("type", params.type);
+  if (params.q.trim()) sp.set("q", params.q.trim());
+  if (params.status !== "all") sp.set("status", params.status);
+  if (params.genre !== "all") sp.set("genre", params.genre);
+  if (params.decade !== "all") sp.set("decade", params.decade);
+  if (params.language !== "all") sp.set("lang", params.language);
+  if (params.provider !== "all") sp.set("provider", params.provider);
+  if (params.fav) sp.set("fav", "1");
+  if (params.sort !== "year") sp.set("sort", params.sort);
+  if (params.view !== "grid") sp.set("view", params.view);
+  return `/discover?${sp.toString()}`;
 }
 
 function DiscoverContent() {
@@ -31,13 +112,80 @@ function DiscoverContent() {
   const typeParam = searchParams.get("type");
   const initialType: "movie" | "series" =
     typeParam === "movie" || typeParam === "series" ? typeParam : "movie";
+  const initialQ = searchParams.get("q") || "";
+  const rawStatus = searchParams.get("status") || "all";
+  const initialStatus: "all" | WatchStatus = VALID_STATUSES.has(rawStatus)
+    ? (rawStatus as "all" | WatchStatus)
+    : "all";
+  const initialGenre = searchParams.get("genre") || "all";
+  const initialDecade = searchParams.get("decade") || "all";
+  const initialLanguage = searchParams.get("lang") || "all";
+  const rawProvider = searchParams.get("provider") || "all";
+  const initialProvider = rawProvider === "all" ? "all" : normalizeProviderName(rawProvider);
+  const initialFav = searchParams.get("fav") === "1";
+  const rawSort = searchParams.get("sort") || "year";
+  const initialSort: SortKey = VALID_SORTS.has(rawSort) ? (rawSort as SortKey) : "year";
+  const initialView: "grid" | "table" = searchParams.get("view") === "table" ? "table" : "grid";
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQ);
   const [typeFilter, setTypeFilter] = useState<"movie" | "series">(initialType);
-  const [providerFilter, setProviderFilter] = useState<string>("all");
+  const [providerFilter, setProviderFilter] = useState<string>(initialProvider);
   const [providerMap, setProviderMap] = useState<Record<string, string[]>>({});
+  const [statusFilter, setStatusFilter] = useState<"all" | WatchStatus>(initialStatus);
+  const [genreFilter, setGenreFilter] = useState<string>(initialGenre);
+  const [decadeFilter, setDecadeFilter] = useState<string>(initialDecade);
+  const [languageFilter, setLanguageFilter] = useState<string>(initialLanguage);
+  const [favoritesOnly, setFavoritesOnly] = useState(initialFav);
+  const [sortBy, setSortBy] = useState<SortKey>(initialSort);
+  const [viewMode, setViewMode] = useState<"grid" | "table">(initialView);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const restoredScrollRef = useRef(false);
+  const skipNextResetRef = useRef(true);
+  const didMountSyncRef = useRef(false);
 
+  const currentUrl = useMemo(
+    () =>
+      buildDiscoverUrl({
+        type: typeFilter,
+        q: query,
+        status: statusFilter,
+        genre: genreFilter,
+        decade: decadeFilter,
+        language: languageFilter,
+        provider: providerFilter,
+        fav: favoritesOnly,
+        sort: sortBy,
+        view: viewMode,
+      }),
+    [typeFilter, query, statusFilter, genreFilter, decadeFilter, languageFilter, providerFilter, favoritesOnly, sortBy, viewMode]
+  );
+
+  // Restore saved visibleCount on mount FIRST, then sync URL & nav state on subsequent changes
+  useEffect(() => {
+    if (!didMountSyncRef.current) {
+      didMountSyncRef.current = true;
+      const saved = readNavState<DiscoverSavedState>(DISCOVER_STATE_KEY);
+      if (saved && saved.url === currentUrl && saved.visibleCount > PAGE_SIZE) {
+        setVisibleCount(saved.visibleCount);
+      } else {
+        saveNavState<DiscoverSavedState>(DISCOVER_STATE_KEY, {
+          url: currentUrl,
+          visibleCount,
+        });
+      }
+      replaceUrlQuietly(currentUrl);
+      saveLastArchiveUrl(currentUrl);
+      return;
+    }
+    replaceUrlQuietly(currentUrl);
+    saveLastArchiveUrl(currentUrl);
+    saveNavState<DiscoverSavedState>(DISCOVER_STATE_KEY, {
+      url: currentUrl,
+      visibleCount,
+    });
+  }, [currentUrl, visibleCount]);
+
+  // Keep local state in sync when navbar links change ?type= directly
   useEffect(() => {
     if ((typeParam === "movie" || typeParam === "series") && typeParam !== typeFilter) {
       setTypeFilter(typeParam);
@@ -59,7 +207,7 @@ function DiscoverContent() {
         const now = Date.now();
         for (const [id, hit] of Object.entries(cache)) {
           if (hit && Array.isArray(hit.names) && now - (hit.updatedAt || 0) < PROVIDERS_TTL_MS) {
-            overlay[id] = hit.names;
+            overlay[id] = Array.from(new Set(hit.names.map(normalizeProviderName).filter(Boolean)));
           }
         }
       } catch {
@@ -72,7 +220,9 @@ function DiscoverContent() {
       const decoded: Record<string, string[]> = {};
       for (const [id, idxs] of Object.entries(map)) {
         if (Array.isArray(idxs)) {
-          decoded[id] = idxs.map((i) => dict[i]).filter(Boolean);
+          decoded[id] = Array.from(
+            new Set(idxs.map((i) => dict[i]).filter(Boolean).map(normalizeProviderName))
+          );
         }
       }
       return decoded;
@@ -129,12 +279,6 @@ function DiscoverContent() {
       cancelled = true;
     };
   }, [items.length]);
-  const [statusFilter, setStatusFilter] = useState<"all" | WatchStatus>("all");
-  const [genreFilter, setGenreFilter] = useState<string>("all");
-  const [decadeFilter, setDecadeFilter] = useState<string>("all");
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [sortBy, setSortBy] = useState<SortKey>("year");
-  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
 
   const allGenres = useMemo(() => {
     const set = new Set<string>();
@@ -147,6 +291,19 @@ function DiscoverContent() {
     items.forEach((it) => set.add(getDecade(it.year)));
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [items]);
+
+  const allLanguages = useMemo(() => {
+    const counts = new Map<string, number>();
+    items.forEach((it) => {
+      if (it.type !== typeFilter) return;
+      for (const lang of splitLanguages(it.language)) {
+        counts.set(lang, (counts.get(lang) || 0) + 1);
+      }
+    });
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([name]) => name);
+  }, [items, typeFilter]);
 
   const allProviders = useMemo(() => {
     const counts = new Map<string, number>();
@@ -170,6 +327,10 @@ function DiscoverContent() {
         if (statusFilter !== "all" && it.status !== statusFilter) return false;
         if (genreFilter !== "all" && !it.genres.includes(genreFilter)) return false;
         if (decadeFilter !== "all" && getDecade(it.year) !== decadeFilter) return false;
+        if (languageFilter !== "all") {
+          const langs = splitLanguages(it.language);
+          if (!langs.includes(languageFilter)) return false;
+        }
         if (providerFilter !== "all") {
           const list = providerMap[it.id] || [];
           if (!list.includes(providerFilter)) return false;
@@ -213,6 +374,7 @@ function DiscoverContent() {
     statusFilter,
     genreFilter,
     decadeFilter,
+    languageFilter,
     providerFilter,
     providerMap,
     favoritesOnly,
@@ -220,8 +382,28 @@ function DiscoverContent() {
   ]);
 
   useEffect(() => {
+    if (skipNextResetRef.current) {
+      skipNextResetRef.current = false;
+      return;
+    }
     setVisibleCount(PAGE_SIZE);
-  }, [query, typeFilter, statusFilter, genreFilter, decadeFilter, providerFilter, favoritesOnly, sortBy]);
+  }, [query, typeFilter, statusFilter, genreFilter, decadeFilter, languageFilter, providerFilter, favoritesOnly, sortBy]);
+
+  // Restore scroll position cleanly once filtered results are mounted
+  useEffect(() => {
+    if (restoredScrollRef.current || items.length === 0) return;
+    const targetY = consumeScroll(currentUrl);
+    if (targetY !== null && targetY > 0) {
+      restoredScrollRef.current = true;
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+        });
+      });
+    } else if (items.length > 0) {
+      restoredScrollRef.current = true;
+    }
+  }, [items.length, currentUrl]);
 
   const visibleItems = useMemo(
     () => filtered.slice(0, visibleCount),
@@ -234,8 +416,11 @@ function DiscoverContent() {
     setStatusFilter("all");
     setGenreFilter("all");
     setDecadeFilter("all");
+    setLanguageFilter("all");
     setProviderFilter("all");
     setFavoritesOnly(false);
+    setVisibleCount(PAGE_SIZE);
+    clearNavState(DISCOVER_STATE_KEY);
   };
 
   return (
@@ -310,7 +495,6 @@ function DiscoverContent() {
                 type="button"
                 onClick={() => {
                   setTypeFilter(t);
-                  router.replace(`/discover?type=${t}`, { scroll: false });
                 }}
                 className={`ribbon-pill ${
                   typeFilter === t
@@ -378,6 +562,17 @@ function DiscoverContent() {
           />
 
           <RetroSelect
+            value={languageFilter}
+            onChange={setLanguageFilter}
+            className="w-[158px]"
+            ariaLabel="Filter by language"
+            options={[
+              { value: "all", label: "All Languages" },
+              ...allLanguages.map((l) => ({ value: l, label: l })),
+            ]}
+          />
+
+          <RetroSelect
             value={providerFilter}
             onChange={setProviderFilter}
             className="w-[172px]"
@@ -408,6 +603,7 @@ function DiscoverContent() {
             statusFilter !== "all" ||
             genreFilter !== "all" ||
             decadeFilter !== "all" ||
+            languageFilter !== "all" ||
             providerFilter !== "all" ||
             favoritesOnly) && (
             <button
@@ -436,12 +632,23 @@ function DiscoverContent() {
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {visibleItems.map((item) => (
-              <MediaCard
+              <div
                 key={item.id}
-                item={item}
-                showStatus
-                href={`/title/${item.slug}?from=archive&type=${typeFilter}`}
-              />
+                onClickCapture={() => {
+                  saveScroll(currentUrl);
+                  saveLastArchiveUrl(currentUrl);
+                  saveNavState<DiscoverSavedState>(DISCOVER_STATE_KEY, {
+                    url: currentUrl,
+                    visibleCount,
+                  });
+                }}
+              >
+                <MediaCard
+                  item={item}
+                  showStatus
+                  href={`/title/${item.slug}?from=archive&type=${typeFilter}`}
+                />
+              </div>
             ))}
           </div>
           {remainingCount > 0 && (
@@ -483,15 +690,29 @@ function DiscoverContent() {
                   return (
                     <tr
                       key={item.id}
-                      onClick={() =>
-                        router.push(`/title/${item.slug}?from=archive&type=${typeFilter}`)
-                      }
+                      onClick={() => {
+                        saveScroll(currentUrl);
+                        saveLastArchiveUrl(currentUrl);
+                        saveNavState<DiscoverSavedState>(DISCOVER_STATE_KEY, {
+                          url: currentUrl,
+                          visibleCount,
+                        });
+                        router.push(`/title/${item.slug}?from=archive&type=${typeFilter}`);
+                      }}
                       className="group cursor-pointer transition-colors hover:bg-[#eae1c9]/65"
                     >
                       <td className="px-4 py-3">
                         <Link
                           href={`/title/${item.slug}?from=archive&type=${typeFilter}`}
-                          onClick={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            saveScroll(currentUrl);
+                            saveLastArchiveUrl(currentUrl);
+                            saveNavState<DiscoverSavedState>(DISCOVER_STATE_KEY, {
+                              url: currentUrl,
+                              visibleCount,
+                            });
+                          }}
                           className="font-display text-base font-bold text-[#342821] group-hover:text-[#bf574f]"
                         >
                           {item.title}

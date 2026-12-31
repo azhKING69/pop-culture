@@ -7,6 +7,7 @@ import { Plus, RotateCcw, Search, Star, Trash2, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { formatMonthHeading } from "@/lib/format";
 import { resolvePosterUrl } from "@/lib/poster-url";
+import { consumeScroll, saveScroll } from "@/lib/nav-state";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { StarRating } from "@/components/StarRating";
 import { RetroSelect } from "@/components/RetroSelect";
@@ -25,6 +26,20 @@ export default function DiaryPage() {
   const [format, setFormat] = useState<"Theater" | "4K Blu-ray" | "35mm" | "Streaming" | "Home">("Home");
   const [episodeRange, setEpisodeRange] = useState("");
   const [note, setNote] = useState("");
+  const restoredScrollRef = useRef(false);
+
+  useEffect(() => {
+    if (restoredScrollRef.current || diary.length === 0) return;
+    const targetY = consumeScroll("/diary");
+    restoredScrollRef.current = true;
+    if (targetY !== null && targetY > 0) {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+        });
+      });
+    }
+  }, [diary.length]);
 
   useEffect(() => {
     if (!composerOpen) return;
@@ -138,7 +153,10 @@ export default function DiaryPage() {
                   return (
                     <div
                       key={entry.id}
-                      onClick={() => router.push(`/title/${item.slug}?from=diary`)}
+                      onClick={() => {
+                        saveScroll("/diary");
+                        router.push(`/title/${item.slug}?from=diary`);
+                      }}
                       className="retro-card group flex cursor-pointer flex-col gap-4 p-4 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center"
                     >
                       <div className="flex items-center gap-2 bg-[#bf574f] px-3 py-2 text-[#f6f0df] sm:w-20 sm:shrink-0 sm:flex-col sm:gap-0 sm:text-center">
@@ -152,7 +170,10 @@ export default function DiaryPage() {
 
                       <Link
                         href={`/title/${item.slug}?from=diary`}
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          saveScroll("/diary");
+                        }}
                         className="w-12 shrink-0"
                       >
                         <CinemaPoster item={item} size="sm" showCatalogNo={false} />
@@ -162,7 +183,10 @@ export default function DiaryPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             href={`/title/${item.slug}?from=diary`}
-                            onClick={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              saveScroll("/diary");
+                            }}
                             className="font-display text-xl font-extrabold text-[#342821] hover:text-[#bf574f]"
                           >
                             {item.title}

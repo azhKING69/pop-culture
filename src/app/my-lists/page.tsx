@@ -1,17 +1,21 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, Edit3, Heart, Plus, Search, Trash2, Users, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { FAVORITES_LIST_ID } from "@/lib/storage";
 import { resolvePosterUrl } from "@/lib/poster-url";
+import { consumeScroll, saveScroll } from "@/lib/nav-state";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { MediaCard } from "@/components/MediaCard";
 
 const ARTISTS_VIEW_ID = "__artists__";
 
-export default function MyListsPage() {
+function MyListsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const {
     items,
     userLists,
@@ -26,7 +30,35 @@ export default function MyListsPage() {
     toggleItemInUserList,
   } = useArchive();
 
-  const [selectedListId, setSelectedListId] = useState<string | null>(null);
+  const listParam = searchParams.get("list");
+  const resolvedListParam =
+    listParam === "artists" ? ARTISTS_VIEW_ID : listParam;
+  const [selectedListId, setSelectedListId] = useState<string | null>(resolvedListParam);
+  const restoredScrollRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setSelectedListId(resolvedListParam);
+  }, [resolvedListParam]);
+
+  const scrollKey =
+    selectedListId === ARTISTS_VIEW_ID
+      ? "/my-lists?list=artists"
+      : selectedListId
+      ? `/my-lists?list=${selectedListId}`
+      : "/my-lists";
+
+  useEffect(() => {
+    if (userLists.length === 0 || restoredScrollRef.current === scrollKey) return;
+    const targetY = consumeScroll(scrollKey);
+    restoredScrollRef.current = scrollKey;
+    if (targetY !== null && targetY > 0) {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+        });
+      });
+    }
+  }, [userLists.length, scrollKey]);
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -37,6 +69,19 @@ export default function MyListsPage() {
   const [name, setName] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [description, setDescription] = useState("");
+
+  useEffect(() => {
+    if (!createOpen && !editOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        setCreateOpen(false);
+        setEditOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [createOpen, editOpen]);
 
   const activeList =
     selectedListId && selectedListId !== ARTISTS_VIEW_ID
@@ -83,6 +128,7 @@ export default function MyListsPage() {
     setDescription("");
     setCreateOpen(false);
     setSelectedListId(created.id);
+    router.push(`/my-lists?list=${encodeURIComponent(created.id)}`, { scroll: true });
   };
 
   const openEdit = () => {
@@ -115,6 +161,7 @@ export default function MyListsPage() {
               setPickerOpen(false);
               setRemoveMode(false);
               setPickerQuery("");
+              router.replace("/my-lists", { scroll: false });
             }}
             className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
           >
@@ -296,6 +343,7 @@ export default function MyListsPage() {
                 <div key={artist.slug} className="group relative flex flex-col">
                   <Link
                     href={`/person/${artist.slug}?name=${encodeURIComponent(artist.name)}&from=my-lists`}
+                    onClick={() => saveScroll(scrollKey)}
                     className="block"
                   >
                     <div className="bg-[#f6f0df] p-[7px] shadow-[0_10px_24px_-12px_rgba(42,30,22,0.36)] transition-transform duration-200 group-hover:-translate-y-1">
@@ -331,6 +379,7 @@ export default function MyListsPage() {
                   )}
                   <Link
                     href={`/person/${artist.slug}?name=${encodeURIComponent(artist.name)}&from=my-lists`}
+                    onClick={() => saveScroll(scrollKey)}
                     className="mt-2.5 space-y-0.5"
                   >
                     <p className="truncate font-display text-[15px] font-bold text-[#342821] group-hover:text-[#bf574f]">
@@ -366,6 +415,7 @@ export default function MyListsPage() {
               setPickerOpen(false);
               setRemoveMode(false);
               setPickerQuery("");
+              router.replace("/my-lists", { scroll: false });
             }}
             className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
           >
@@ -413,6 +463,7 @@ export default function MyListsPage() {
                     if (window.confirm(`Delete list "${activeList.name}"?`)) {
                       deleteUserList(activeList.id);
                       setSelectedListId(null);
+                      router.replace("/my-lists", { scroll: false });
                     }
                   }}
                   className="inline-flex h-10 items-center gap-1.5 border border-[#bf574f] px-3.5 text-xs font-bold text-[#bf574f] hover:bg-[#bf574f] hover:text-[#f6f0df]"
@@ -561,18 +612,19 @@ export default function MyListsPage() {
         ) : (
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {listItems.map((it) => (
-              <MediaCard
-                key={it.id}
-                item={it}
-                showStatus
-                href={`/title/${it.slug}?from=my-lists`}
-                onRemove={
-                  removeMode
-                    ? () => toggleItemInUserList(activeList.id, it.id)
-                    : undefined
-                }
-                removeLabel={`Remove ${it.title} from ${activeList.name}`}
-              />
+              <div key={it.id} onClickCapture={() => saveScroll(scrollKey)}>
+                <MediaCard
+                  item={it}
+                  showStatus
+                  href={`/title/${it.slug}?from=my-lists&list=${encodeURIComponent(activeList.id)}`}
+                  onRemove={
+                    removeMode
+                      ? () => toggleItemInUserList(activeList.id, it.id)
+                      : undefined
+                  }
+                  removeLabel={`Remove ${it.title} from ${activeList.name}`}
+                />
+              </div>
             ))}
           </div>
         )}
@@ -676,7 +728,11 @@ export default function MyListsPage() {
             <React.Fragment key={list.id}>
               <button
                 type="button"
-                onClick={() => setSelectedListId(list.id)}
+                onClick={() => {
+                  saveScroll("/my-lists");
+                  setSelectedListId(list.id);
+                  router.push(`/my-lists?list=${encodeURIComponent(list.id)}`, { scroll: true });
+                }}
                 className="group flex h-full flex-col text-left"
               >
                 <div
@@ -765,7 +821,11 @@ export default function MyListsPage() {
               {listIdx === 0 && (
                 <button
                   type="button"
-                  onClick={() => setSelectedListId(ARTISTS_VIEW_ID)}
+                  onClick={() => {
+                    saveScroll("/my-lists");
+                    setSelectedListId(ARTISTS_VIEW_ID);
+                    router.push("/my-lists?list=artists", { scroll: true });
+                  }}
                   className="group flex h-full flex-col text-left"
                 >
                   <div className="ribbon-pill max-w-full self-start bg-[#342821] text-xs font-bold text-[#f6f0df]">
@@ -901,5 +961,13 @@ export default function MyListsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function MyListsPage() {
+  return (
+    <Suspense fallback={null}>
+      <MyListsContent />
+    </Suspense>
   );
 }

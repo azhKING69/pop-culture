@@ -1,14 +1,39 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Heart } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { resolvePosterUrl } from "@/lib/poster-url";
+import { consumeScroll, saveScroll } from "@/lib/nav-state";
 import { MediaCard } from "@/components/MediaCard";
 
-export default function EditorsListsPage() {
+function EditorsListsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { editorLists, getById } = useArchive();
-  const [selectedListId, setSelectedListId] = useState<string | null>(null);
+  const listParam = searchParams.get("list");
+  const [selectedListId, setSelectedListId] = useState<string | null>(listParam);
+  const restoredScrollRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setSelectedListId(listParam);
+  }, [listParam]);
+
+  const scrollKey = selectedListId ? `/editors?list=${selectedListId}` : "/editors";
+
+  useEffect(() => {
+    if (editorLists.length === 0 || restoredScrollRef.current === scrollKey) return;
+    const targetY = consumeScroll(scrollKey);
+    restoredScrollRef.current = scrollKey;
+    if (targetY !== null && targetY > 0) {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+        });
+      });
+    }
+  }, [editorLists.length, scrollKey]);
 
   const activeList = selectedListId
     ? editorLists.find((l) => l.id === selectedListId) || null
@@ -26,7 +51,10 @@ export default function EditorsListsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setSelectedListId(null)}
+            onClick={() => {
+              setSelectedListId(null);
+              router.replace("/editors", { scroll: false });
+            }}
             className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
           >
             <ArrowLeft className="h-4 w-4" /> Editor&apos;s
@@ -59,12 +87,13 @@ export default function EditorsListsPage() {
         ) : (
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {listItems.map((it) => (
-              <MediaCard
-                key={it.id}
-                item={it}
-                showStatus
-                href={`/title/${it.slug}?from=editors`}
-              />
+              <div key={it.id} onClickCapture={() => saveScroll(scrollKey)}>
+                <MediaCard
+                  item={it}
+                  showStatus
+                  href={`/title/${it.slug}?from=editors&list=${encodeURIComponent(activeList.id)}`}
+                />
+              </div>
             ))}
           </div>
         )}
@@ -107,7 +136,11 @@ export default function EditorsListsPage() {
               <button
                 key={list.id}
                 type="button"
-                onClick={() => setSelectedListId(list.id)}
+                onClick={() => {
+                  saveScroll("/editors");
+                  setSelectedListId(list.id);
+                  router.push(`/editors?list=${encodeURIComponent(list.id)}`, { scroll: true });
+                }}
                 className="group flex h-full flex-col text-left"
               >
                 <div
@@ -195,5 +228,13 @@ export default function EditorsListsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function EditorsListsPage() {
+  return (
+    <Suspense fallback={null}>
+      <EditorsListsContent />
+    </Suspense>
   );
 }

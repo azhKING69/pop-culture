@@ -1,14 +1,39 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, Edit3, Plus, Search, Trash2, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { resolvePosterUrl } from "@/lib/poster-url";
+import { consumeScroll, saveScroll } from "@/lib/nav-state";
 import { MediaCard } from "@/components/MediaCard";
 
-export default function ListsPage() {
+function ListsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { items, lists, getById, createList, updateList, deleteList, toggleItemInList } = useArchive();
-  const [selectedListId, setSelectedListId] = useState<string | null>(null);
+  const listParam = searchParams.get("list");
+  const [selectedListId, setSelectedListId] = useState<string | null>(listParam);
+  const restoredScrollRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setSelectedListId(listParam);
+  }, [listParam]);
+
+  const scrollKey = selectedListId ? `/lists?list=${selectedListId}` : "/lists";
+
+  useEffect(() => {
+    if (lists.length === 0 || restoredScrollRef.current === scrollKey) return;
+    const targetY = consumeScroll(scrollKey);
+    restoredScrollRef.current = scrollKey;
+    if (targetY !== null && targetY > 0) {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+        });
+      });
+    }
+  }, [lists.length, scrollKey]);
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -19,6 +44,19 @@ export default function ListsPage() {
   const [name, setName] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [description, setDescription] = useState("");
+
+  useEffect(() => {
+    if (!createOpen && !editOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        setCreateOpen(false);
+        setEditOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [createOpen, editOpen]);
 
   const activeList = selectedListId
     ? lists.find((l) => l.id === selectedListId) || null
@@ -52,6 +90,7 @@ export default function ListsPage() {
     setDescription("");
     setCreateOpen(false);
     setSelectedListId(created.id);
+    router.push(`/lists?list=${encodeURIComponent(created.id)}`, { scroll: true });
   };
 
   const openEdit = () => {
@@ -89,6 +128,7 @@ export default function ListsPage() {
               setPickerOpen(false);
               setRemoveMode(false);
               setPickerQuery("");
+              router.replace("/lists", { scroll: false });
             }}
             className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
           >
@@ -134,6 +174,7 @@ export default function ListsPage() {
                 if (window.confirm(`Delete franchise "${activeList.name}"?`)) {
                   deleteList(activeList.id);
                   setSelectedListId(null);
+                  router.replace("/lists", { scroll: false });
                 }
               }}
               className="inline-flex h-10 items-center gap-1.5 border border-[#bf574f] px-3.5 text-xs font-bold text-[#bf574f] hover:bg-[#bf574f] hover:text-[#f6f0df]"
@@ -270,17 +311,19 @@ export default function ListsPage() {
         ) : (
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {listItems.map((it) => (
-              <MediaCard
-                key={it.id}
-                item={it}
-                showStatus
-                onRemove={
-                  removeMode
-                    ? () => toggleItemInList(activeList.id, it.id)
-                    : undefined
-                }
-                removeLabel={`Remove ${it.title} from ${activeList.name}`}
-              />
+              <div key={it.id} onClickCapture={() => saveScroll(scrollKey)}>
+                <MediaCard
+                  item={it}
+                  showStatus
+                  href={`/title/${it.slug}?from=lists&list=${encodeURIComponent(activeList.id)}`}
+                  onRemove={
+                    removeMode
+                      ? () => toggleItemInList(activeList.id, it.id)
+                      : undefined
+                  }
+                  removeLabel={`Remove ${it.title} from ${activeList.name}`}
+                />
+              </div>
             ))}
           </div>
         )}
@@ -380,7 +423,11 @@ export default function ListsPage() {
             <button
               key={list.id}
               type="button"
-              onClick={() => setSelectedListId(list.id)}
+              onClick={() => {
+                saveScroll("/lists");
+                setSelectedListId(list.id);
+                router.push(`/lists?list=${encodeURIComponent(list.id)}`, { scroll: true });
+              }}
               className="group flex h-full flex-col text-left"
             >
               <div className="ribbon-pill max-w-full self-start bg-[#bf574f] text-xs font-bold text-[#f6f0df]">
@@ -504,5 +551,13 @@ export default function ListsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ListsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ListsContent />
+    </Suspense>
   );
 }

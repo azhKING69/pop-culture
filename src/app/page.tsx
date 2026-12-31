@@ -226,7 +226,7 @@ export default function HomePage() {
             return (
               <Link
                 key={`${item.id}-${idx}`}
-                href={`/title/${item.slug}`}
+                href={`/title/${item.slug}?from=home`}
                 className={`group relative w-[108px] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[118px] lg:w-[126px] ${
                   isActive ? "ring-2 ring-[#eae1c9]" : "opacity-90 hover:opacity-100"
                 }`}
@@ -342,7 +342,7 @@ export default function HomePage() {
                   )}
 
                   <Link
-                    href={`/title/${activeShow.slug}`}
+                    href={`/title/${activeShow.slug}?from=home`}
                     className="ribbon-btn ribbon-btn-cream"
                   >
                     Open Details <ArrowRight className="h-3.5 w-3.5" />
@@ -401,7 +401,7 @@ export default function HomePage() {
                   )}
 
                   <Link
-                    href={`/title/${activeShow.slug}`}
+                    href={`/title/${activeShow.slug}?from=home`}
                     onClick={(e) => {
                       if (didSwipe.current) {
                         e.preventDefault();
@@ -466,7 +466,7 @@ export default function HomePage() {
                 {items.slice(0, 3).map((show, i) => (
                   <Link
                     key={show.id}
-                    href={`/title/${show.slug}`}
+                    href={`/title/${show.slug}?from=home`}
                     className={`shrink-0 transition-transform duration-200 hover:-translate-y-1.5 ${
                       i === 1
                         ? "w-[220px] sm:w-[248px] lg:w-[268px]"

@@ -1,11 +1,21 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, Heart, Loader2, Plus, Sparkles, Star } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { slugify, splitPeople } from "@/lib/format";
+import {
+  consumeScroll,
+  getLastArchiveUrl,
+  getSearchReturnUrl,
+  readNavState,
+  replaceUrlQuietly,
+  saveLastPersonUrl,
+  saveNavState,
+  saveScroll,
+} from "@/lib/nav-state";
 import { MediaCard } from "@/components/MediaCard";
 import { RetroSelect } from "@/components/RetroSelect";
 import type { MediaItem } from "@/types/media";
@@ -71,15 +81,66 @@ function PersonContent() {
   const [bioExpanded, setBioExpanded] = useState(false);
 
   // Credits toggle: default = In Archive (0 extra TMDB credits payload!)
-  const [useFullTmdb, setUseFullTmdb] = useState(false);
+  const rawRole = searchParams.get("role");
+  const rawType = searchParams.get("type");
+  const rawSort = searchParams.get("sort");
+  const [useFullTmdb, setUseFullTmdb] = useState(searchParams.get("tmdb") === "1");
   const [tmdbCredits, setTmdbCredits] = useState<PersonCreditItem[] | null>(null);
   const [loadingCredits, setLoadingCredits] = useState(false);
   const [addingKey, setAddingKey] = useState<string | null>(null);
 
-  const [roleFilter, setRoleFilter] = useState<"all" | "directed" | "acted">("all");
-  const [typeFilter, setTypeFilter] = useState<"all" | "movie" | "series">("all");
-  const [sortBy, setSortBy] = useState<"year" | "rating" | "title">("year");
+  const [roleFilter, setRoleFilter] = useState<"all" | "directed" | "acted">(
+    rawRole === "directed" || rawRole === "acted" ? rawRole : "all"
+  );
+  const [typeFilter, setTypeFilter] = useState<"all" | "movie" | "series">(
+    rawType === "movie" || rawType === "series" ? rawType : "all"
+  );
+  const [sortBy, setSortBy] = useState<"year" | "rating" | "title">(
+    rawSort === "rating" || rawSort === "title" ? rawSort : "year"
+  );
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const skipNextResetRef = useRef(true);
+  const restoredScrollRef = useRef(false);
+  const didMountSyncRef = useRef(false);
+
+  const currentPersonUrl = useMemo(() => {
+    const sp = new URLSearchParams();
+    if (nameParam) sp.set("name", nameParam);
+    if (fromParam) sp.set("from", fromParam);
+    if (backSlug) sp.set("back", backSlug);
+    if (roleFilter !== "all") sp.set("role", roleFilter);
+    if (typeFilter !== "all") sp.set("type", typeFilter);
+    if (sortBy !== "year") sp.set("sort", sortBy);
+    if (useFullTmdb) sp.set("tmdb", "1");
+    const qs = sp.toString();
+    return `/person/${encodeURIComponent(personSlug)}${qs ? `?${qs}` : ""}`;
+  }, [personSlug, nameParam, fromParam, backSlug, roleFilter, typeFilter, sortBy, useFullTmdb]);
+
+  const personStateKey = `person:${personSlug}`;
+
+  useEffect(() => {
+    if (!didMountSyncRef.current) {
+      didMountSyncRef.current = true;
+      const saved = readNavState<{ url: string; visibleCount: number }>(personStateKey);
+      if (saved && saved.url === currentPersonUrl && saved.visibleCount > PAGE_SIZE) {
+        setVisibleCount(saved.visibleCount);
+      } else {
+        saveNavState<{ url: string; visibleCount: number }>(personStateKey, {
+          url: currentPersonUrl,
+          visibleCount,
+        });
+      }
+      replaceUrlQuietly(currentPersonUrl);
+      saveLastPersonUrl(personSlug, currentPersonUrl);
+      return;
+    }
+    replaceUrlQuietly(currentPersonUrl);
+    saveLastPersonUrl(personSlug, currentPersonUrl);
+    saveNavState<{ url: string; visibleCount: number }>(personStateKey, {
+      url: currentPersonUrl,
+      visibleCount,
+    });
+  }, [currentPersonUrl, personSlug, personStateKey, visibleCount]);
 
   // Fetch light person profile (portrait + bio only — no credits payload)
   useEffect(() => {
@@ -218,8 +279,28 @@ function PersonContent() {
   }, [tmdbCredits, roleFilter, typeFilter, sortBy]);
 
   useEffect(() => {
+    if (skipNextResetRef.current) {
+      skipNextResetRef.current = false;
+      return;
+    }
     setVisibleCount(PAGE_SIZE);
   }, [roleFilter, typeFilter, sortBy, useFullTmdb, personSlug]);
+
+  useEffect(() => {
+    if (restoredScrollRef.current || items.length === 0) return;
+    if (useFullTmdb && loadingCredits) return;
+    const targetY = consumeScroll(currentPersonUrl);
+    if (targetY !== null && targetY > 0) {
+      restoredScrollRef.current = true;
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+        });
+      });
+    } else if (items.length > 0) {
+      restoredScrollRef.current = true;
+    }
+  }, [items.length, useFullTmdb, loadingCredits, currentPersonUrl]);
 
   const handleAddCredit = async (c: PersonCreditItem) => {
     const k = `${c.type}:${c.tmdbId}`;
@@ -272,17 +353,29 @@ function PersonContent() {
       ? "Actor"
       : profile?.knownForDepartment || "Artist";
 
+  const [savedArchiveHref, setSavedArchiveHref] = useState("/discover");
+  const [savedSearchHref, setSavedSearchHref] = useState("/");
+
+  useEffect(() => {
+    setSavedArchiveHref(getLastArchiveUrl("/discover"));
+    setSavedSearchHref(getSearchReturnUrl("/"));
+  }, []);
+
   const backHref =
     fromParam === "title" && backSlug
       ? `/title/${backSlug}`
       : fromParam === "my-lists"
-      ? "/my-lists"
-      : "/discover";
+      ? "/my-lists?list=artists"
+      : fromParam === "search"
+      ? savedSearchHref
+      : savedArchiveHref;
   const backLabel =
     fromParam === "title"
       ? "Back to Title"
       : fromParam === "my-lists"
-      ? "Back to My Lists"
+      ? "Back to Artists"
+      : fromParam === "search"
+      ? "Back"
       : "Back to Archive";
 
   const initials = shownName
@@ -552,12 +645,20 @@ function PersonContent() {
           <div className="space-y-6">
             <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {filteredArchive.slice(0, visibleCount).map((m) => (
-                <MediaCard
+                <div
                   key={m.item.id}
-                  item={m.item}
-                  showStatus
-                  href={`/title/${m.item.slug}?from=archive&type=${m.item.type}`}
-                />
+                  onClickCapture={() => {
+                    saveScroll(currentPersonUrl);
+                    saveLastPersonUrl(personSlug, currentPersonUrl);
+                    saveNavState(personStateKey, { url: currentPersonUrl, visibleCount });
+                  }}
+                >
+                  <MediaCard
+                    item={m.item}
+                    showStatus
+                    href={`/title/${m.item.slug}?from=person&person=${encodeURIComponent(personSlug)}&name=${encodeURIComponent(shownName)}`}
+                  />
+                </div>
               ))}
             </div>
             {remaining > 0 && (
@@ -596,12 +697,20 @@ function PersonContent() {
                 archiveByTmdbOrKey.get(`${c.type}:${slugify(c.title)}:${c.year}`);
               if (existing) {
                 return (
-                  <MediaCard
+                  <div
                     key={`${c.type}:${c.tmdbId}`}
-                    item={existing}
-                    showStatus
-                    href={`/title/${existing.slug}?from=archive&type=${existing.type}`}
-                  />
+                    onClickCapture={() => {
+                      saveScroll(currentPersonUrl);
+                      saveLastPersonUrl(personSlug, currentPersonUrl);
+                      saveNavState(personStateKey, { url: currentPersonUrl, visibleCount });
+                    }}
+                  >
+                    <MediaCard
+                      item={existing}
+                      showStatus
+                      href={`/title/${existing.slug}?from=person&person=${encodeURIComponent(personSlug)}&name=${encodeURIComponent(shownName)}`}
+                    />
+                  </div>
                 );
               }
               const k = `${c.type}:${c.tmdbId}`;
@@ -644,7 +753,7 @@ function PersonContent() {
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-[11px] text-[#5c4b3f]">
-                        {c.role === "directed" ? c.creditLabel : c.creditLabel}
+                        {c.creditLabel}
                       </span>
                       <button
                         type="button"

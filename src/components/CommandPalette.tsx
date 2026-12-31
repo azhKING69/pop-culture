@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Heart, Plus, Search, Star, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
+import { saveLastArchiveUrl, saveScroll, saveSearchReturnUrl } from "@/lib/nav-state";
 
 const QUICK_ROUTES = [
   { href: "/", label: "Home" },
@@ -20,22 +21,28 @@ export function CommandPalette() {
   const router = useRouter();
   const { commandOpen, setCommandOpen, setAddModalOpen, items, lists, peopleIndex, isFavoriteArtist } = useArchive();
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (commandOpen) {
       setQuery("");
+      setActiveIndex(0);
       window.setTimeout(() => inputRef.current?.focus(), 40);
     }
   }, [commandOpen]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query]);
 
   useEffect(() => {
     if (!commandOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setCommandOpen(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [commandOpen, setCommandOpen]);
 
   const matchedItems = useMemo(() => {
@@ -75,12 +82,69 @@ export function CommandPalette() {
     );
   }, [lists, query]);
 
+  const allResults = useMemo(() => {
+    const res: Array<{ key: string; href: string }> = [];
+    for (const it of matchedItems) {
+      res.push({ key: `item:${it.id}`, href: `/title/${it.slug}?from=search` });
+    }
+    for (const p of matchedPeople) {
+      res.push({
+        key: `person:${p.slug}`,
+        href: `/person/${p.slug}?name=${encodeURIComponent(p.name)}&from=search`,
+      });
+    }
+    for (const l of matchedLists) {
+      res.push({ key: `list:${l.id}`, href: `/lists?list=${encodeURIComponent(l.id)}` });
+    }
+    return res;
+  }, [matchedItems, matchedPeople, matchedLists]);
+
+  useEffect(() => {
+    if (!commandOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        setCommandOpen(false);
+        return;
+      }
+      if (allResults.length === 0) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setActiveIndex((i) => (i + 1) % allResults.length);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setActiveIndex((i) => (i - 1 + allResults.length) % allResults.length);
+      } else if (e.key === "Enter") {
+        const chosen = allResults[activeIndex] || allResults[0];
+        if (chosen) {
+          e.preventDefault();
+          const current = window.location.pathname + window.location.search;
+          saveSearchReturnUrl(current);
+          saveScroll(current);
+          if (current.startsWith("/discover")) saveLastArchiveUrl(current);
+          setCommandOpen(false);
+          router.push(chosen.href);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [commandOpen, setCommandOpen, allResults, activeIndex, router]);
+
   if (!commandOpen) return null;
 
-  const go = (href: string) => {
+  const go = (href: string, preserveReturn = false) => {
+    if (preserveReturn) {
+      const current = window.location.pathname + window.location.search;
+      saveSearchReturnUrl(current);
+      saveScroll(current);
+      if (current.startsWith("/discover")) saveLastArchiveUrl(current);
+    }
     setCommandOpen(false);
     router.push(href);
   };
+
+  let rowCursor = 0;
 
   return (
     <div
@@ -130,30 +194,43 @@ export function CommandPalette() {
               <div className="px-2 py-1 font-ticket text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d6b5c]">
                 {query ? "Matching Titles" : "Recent Archive"}
               </div>
-              {matchedItems.map((it) => (
-                <button
-                  key={it.id}
-                  type="button"
-                  onClick={() => go(`/title/${it.slug}`)}
-                  className="flex w-full items-center justify-between gap-3 px-2 py-2 text-left hover:bg-[#eae1c9]"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-baseline gap-2">
-                      <span className="truncate font-display text-sm font-bold text-[#342821]">
-                        {it.title}
-                      </span>
-                      <span className="font-ticket text-[10px] text-[#7d6b5c]">
-                        {it.year} · {it.type === "series" ? "Series" : "Movie"}
-                      </span>
+              {matchedItems.map((it) => {
+                const idx = rowCursor++;
+                const isActive = idx === activeIndex;
+                return (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => go(`/title/${it.slug}?from=search`, true)}
+                    className={`flex w-full items-center justify-between gap-3 px-2 py-2 text-left transition-colors ${
+                      isActive ? "bg-[#eae1c9]" : "hover:bg-[#eae1c9]"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2">
+                        <span className="truncate font-display text-sm font-bold text-[#342821]">
+                          {it.title}
+                        </span>
+                        <span className="font-ticket text-[10px] text-[#7d6b5c]">
+                          {it.year} · {it.type === "series" ? "Series" : "Movie"}
+                        </span>
+                      </div>
+                      <p className="truncate text-xs text-[#5c4b3f]">{it.director}</p>
                     </div>
-                    <p className="truncate text-xs text-[#5c4b3f]">{it.director}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1 font-ticket text-xs font-bold text-[#bf574f]">
-                    <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
-                    {it.communityRating.toFixed(1)}
-                  </div>
-                </button>
-              ))}
+                    <div className="flex shrink-0 items-center gap-1 font-ticket text-xs font-bold text-[#bf574f]">
+                      {it.communityRating > 0 ? (
+                        <>
+                          <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
+                          {it.communityRating.toFixed(1)}
+                        </>
+                      ) : (
+                        <span className="text-[#9e8e7e]">—</span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -163,6 +240,8 @@ export function CommandPalette() {
                 People
               </div>
               {matchedPeople.map((p) => {
+                const idx = rowCursor++;
+                const isActive = idx === activeIndex;
                 const roleText =
                   p.directedCount > 0 && p.actedCount > 0
                     ? "Director · Actor"
@@ -174,10 +253,13 @@ export function CommandPalette() {
                   <button
                     key={p.slug}
                     type="button"
+                    onMouseEnter={() => setActiveIndex(idx)}
                     onClick={() =>
-                      go(`/person/${p.slug}?name=${encodeURIComponent(p.name)}`)
+                      go(`/person/${p.slug}?name=${encodeURIComponent(p.name)}&from=search`, true)
                     }
-                    className="flex w-full items-center justify-between gap-3 px-2 py-2 text-left hover:bg-[#eae1c9]"
+                    className={`flex w-full items-center justify-between gap-3 px-2 py-2 text-left transition-colors ${
+                      isActive ? "bg-[#eae1c9]" : "hover:bg-[#eae1c9]"
+                    }`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -206,17 +288,24 @@ export function CommandPalette() {
               <div className="px-2 py-1 font-ticket text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d6b5c]">
                 Franchises
               </div>
-              {matchedLists.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  onClick={() => go("/lists")}
-                  className="flex w-full items-center justify-between px-2 py-2 text-left hover:bg-[#eae1c9]"
-                >
-                  <span className="font-display text-sm font-bold text-[#342821]">{l.name}</span>
-                  <span className="font-ticket text-[10px] text-[#7d6b5c]">{l.itemIds.length}</span>
-                </button>
-              ))}
+              {matchedLists.map((l) => {
+                const idx = rowCursor++;
+                const isActive = idx === activeIndex;
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => go(`/lists?list=${encodeURIComponent(l.id)}`)}
+                    className={`flex w-full items-center justify-between px-2 py-2 text-left transition-colors ${
+                      isActive ? "bg-[#eae1c9]" : "hover:bg-[#eae1c9]"
+                    }`}
+                  >
+                    <span className="font-display text-sm font-bold text-[#342821]">{l.name}</span>
+                    <span className="font-ticket text-[10px] text-[#7d6b5c]">{l.itemIds.length}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
 

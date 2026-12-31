@@ -21,6 +21,7 @@ import {
 import { useArchive } from "@/context/ArchiveContext";
 import { STATUS_META, type WatchStatus } from "@/types/media";
 import { formatDateLong, formatRuntime, getSeriesProgress, slugify, splitPeople } from "@/lib/format";
+import { getLastArchiveUrl, getLastPersonUrl, getSearchReturnUrl } from "@/lib/nav-state";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { StarRating } from "@/components/StarRating";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -34,42 +35,98 @@ export default function TitleDetailPage() {
   const fromParam = searchParams.get("from");
   const tabParam = searchParams.get("tab") as WatchStatus | null;
   const typeParam = searchParams.get("type");
+  const listParam = searchParams.get("list");
+  const backSlugParam = searchParams.get("back");
+  const personSlugParam = searchParams.get("person");
+  const personNameParam = searchParams.get("name");
+
+  const [savedArchiveHref, setSavedArchiveHref] = useState(
+    typeParam === "movie" || typeParam === "series"
+      ? `/discover?type=${typeParam}`
+      : "/discover"
+  );
+  const [savedPersonHref, setSavedPersonHref] = useState(
+    personSlugParam
+      ? `/person/${personSlugParam}${personNameParam ? `?name=${encodeURIComponent(personNameParam)}` : ""}`
+      : "/discover"
+  );
+  const [savedSearchReturnHref, setSavedSearchReturnHref] = useState("/");
+
+  useEffect(() => {
+    const fallbackArchive =
+      typeParam === "movie" || typeParam === "series"
+        ? `/discover?type=${typeParam}`
+        : "/discover";
+    setSavedArchiveHref(getLastArchiveUrl(fallbackArchive));
+    if (personSlugParam) {
+      const fallbackPerson = `/person/${personSlugParam}${
+        personNameParam ? `?name=${encodeURIComponent(personNameParam)}` : ""
+      }`;
+      setSavedPersonHref(getLastPersonUrl(personSlugParam, fallbackPerson));
+    }
+    setSavedSearchReturnHref(getSearchReturnUrl("/"));
+  }, [typeParam, personSlugParam, personNameParam]);
 
   const isFromWatchlist = fromParam === "watchlist";
   const watchlistTab: WatchStatus =
     tabParam && tabParam !== "archive" && STATUS_META[tabParam]
       ? tabParam
       : "watchlist";
-
-  const archiveBackHref =
+  const watchlistBackHref =
     typeParam === "movie" || typeParam === "series"
-      ? `/discover?type=${typeParam}`
-      : "/discover";
+      ? `/watchlist?tab=${watchlistTab}&type=${typeParam}`
+      : `/watchlist?tab=${watchlistTab}`;
 
   const backHref = isFromWatchlist
-    ? `/watchlist?tab=${watchlistTab}`
+    ? watchlistBackHref
     : fromParam === "diary"
     ? "/diary"
     : fromParam === "lists"
-    ? "/lists"
+    ? listParam
+      ? `/lists?list=${encodeURIComponent(listParam)}`
+      : "/lists"
     : fromParam === "my-lists"
-    ? "/my-lists"
+    ? listParam
+      ? `/my-lists?list=${encodeURIComponent(listParam)}`
+      : "/my-lists"
     : fromParam === "editors"
-    ? "/editors"
+    ? listParam
+      ? `/editors?list=${encodeURIComponent(listParam)}`
+      : "/editors"
+    : fromParam === "person" && personSlugParam
+    ? savedPersonHref
+    : fromParam === "title" && backSlugParam
+    ? `/title/${backSlugParam}`
+    : fromParam === "search"
+    ? savedSearchReturnHref
     : fromParam === "home"
     ? "/"
-    : archiveBackHref;
+    : savedArchiveHref;
 
   const backLabel = isFromWatchlist
     ? `Back to ${STATUS_META[watchlistTab].label}`
     : fromParam === "diary"
     ? "Back to Diary"
     : fromParam === "lists"
-    ? "Back to Franchises"
+    ? listParam
+      ? "Back to Franchise"
+      : "Back to Franchises"
     : fromParam === "my-lists"
-    ? "Back to My Lists"
+    ? listParam
+      ? "Back to List"
+      : "Back to My Lists"
     : fromParam === "editors"
-    ? "Back to Editor's"
+    ? listParam
+      ? "Back to List"
+      : "Back to Editor's"
+    : fromParam === "person"
+    ? personNameParam
+      ? `Back to ${personNameParam}`
+      : "Back to Artist"
+    : fromParam === "title"
+    ? "Back to Previous Title"
+    : fromParam === "search"
+    ? "Back"
     : fromParam === "home"
     ? "Back to Home"
     : "Back to Archive";
@@ -118,6 +175,20 @@ export default function TitleDetailPage() {
   const [editTags, setEditTags] = useState("");
   const [loadingEpisodes, setLoadingEpisodes] = useState(false);
   const fetchedEpIdsRef = useRef<Set<string>>(new Set());
+
+  // Close Log Watch / Edit modals on Escape before global Esc navigates back
+  useEffect(() => {
+    if (!logOpen && !editOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        if (logOpen) setLogOpen(false);
+        if (editOpen) setEditOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [logOpen, editOpen]);
 
   // Lazy-load TMDB seasons & episodes on-demand for bulk-imported series
   useEffect(() => {
@@ -256,7 +327,7 @@ export default function TitleDetailPage() {
     }
     if (window.confirm(`Remove "${item.title}" permanently from your Archive?`)) {
       deleteMedia(item.id);
-      router.push("/discover");
+      router.push(savedArchiveHref);
     }
   };
 
@@ -437,7 +508,9 @@ export default function TitleDetailPage() {
             </div>
             <div>
               <span className="block font-ticket text-[9px] uppercase text-[#7d6b5c]">Ref. Rating</span>
-              <span className="font-ticket font-bold text-[#bf574f]">{item.communityRating.toFixed(1)}/10</span>
+              <span className="font-ticket font-bold text-[#bf574f]">
+                {item.communityRating > 0 ? `${item.communityRating.toFixed(1)}/10` : "—"}
+              </span>
             </div>
           </div>
 
@@ -680,7 +753,11 @@ export default function TitleDetailPage() {
           <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">Related Titles</h2>
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
             {related.map((r) => (
-              <Link key={r.id} href={`/title/${r.slug}`} className="group space-y-2">
+              <Link
+                key={r.id}
+                href={`/title/${r.slug}?from=title&back=${encodeURIComponent(item.slug)}`}
+                className="group space-y-2"
+              >
                 <CinemaPoster item={r} size="md" />
                 <div className="flex items-baseline justify-between">
                   <span className="truncate font-display text-sm font-bold text-[#342821] group-hover:text-[#bf574f]">
@@ -708,15 +785,39 @@ export default function TitleDetailPage() {
               <h3 className="font-display text-2xl font-extrabold text-[#bf574f]">Log Watch</h3>
               <button type="button" onClick={() => setLogOpen(false)}><X className="h-5 w-5" /></button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <input type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)} className="border border-[#5c4b3f]/30 bg-[#f6f0df] px-2.5 py-2 font-ticket text-xs" />
-              <select value={logFormat} onChange={(e) => setLogFormat(e.target.value as "Theater" | "4K Blu-ray" | "35mm" | "Streaming" | "Home")} className="border border-[#5c4b3f]/30 bg-[#f6f0df] px-2.5 py-2 text-xs">
-                <option value="Theater">Theater</option>
-                <option value="35mm">35mm</option>
-                <option value="4K Blu-ray">4K Blu-ray</option>
-                <option value="Streaming">Streaming</option>
-                <option value="Home">Home</option>
-              </select>
+            <div className="grid grid-cols-2 items-end gap-3">
+              <label className="block space-y-1">
+                <span className="block font-ticket text-[10px] font-bold uppercase text-[#5c4b3f]">
+                  Date
+                </span>
+                <input
+                  type="date"
+                  value={logDate}
+                  onChange={(e) => setLogDate(e.target.value)}
+                  className="h-9 w-full border border-[#5c4b3f]/32 bg-[#f6f0df] px-2.5 font-ticket text-xs text-[#342821]"
+                />
+              </label>
+              <div className="space-y-1">
+                <span className="block font-ticket text-[10px] font-bold uppercase text-[#5c4b3f]">
+                  Format
+                </span>
+                <RetroSelect
+                  value={logFormat}
+                  onChange={(v) =>
+                    setLogFormat(v as "Theater" | "4K Blu-ray" | "35mm" | "Streaming" | "Home")
+                  }
+                  variant="paper"
+                  className="w-full"
+                  ariaLabel="Watch format"
+                  options={[
+                    { value: "Theater", label: "Theater" },
+                    { value: "35mm", label: "35mm" },
+                    { value: "4K Blu-ray", label: "4K Blu-ray" },
+                    { value: "Streaming", label: "Streaming" },
+                    { value: "Home", label: "Home" },
+                  ]}
+                />
+              </div>
             </div>
             {item.type === "series" && (
               <input value={logEpisodeRange} onChange={(e) => setLogEpisodeRange(e.target.value)} placeholder="Episodes (optional)" className="w-full border border-[#5c4b3f]/30 bg-[#f6f0df] px-3 py-2 text-xs" />

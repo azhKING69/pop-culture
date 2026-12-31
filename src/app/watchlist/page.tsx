@@ -8,6 +8,7 @@ import { useArchive } from "@/context/ArchiveContext";
 import { STATUS_META, type MediaType, type WatchStatus } from "@/types/media";
 import { formatRuntime, getSeriesProgress } from "@/lib/format";
 import { resolvePosterUrl } from "@/lib/poster-url";
+import { consumeScroll, replaceUrlQuietly, saveScroll } from "@/lib/nav-state";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { RetroSelect } from "@/components/RetroSelect";
 
@@ -26,16 +27,42 @@ function WatchlistContent() {
   const searchParams = useSearchParams();
   const { items, setStatus, toggleEpisode, addMedia, notify } = useArchive();
   const tabParam = searchParams.get("tab") as WatchStatus | null;
+  const typeParam = searchParams.get("type");
   const initialTab: WatchStatus =
     tabParam && TABS.includes(tabParam) ? tabParam : "watchlist";
+  const initialType: "all" | MediaType =
+    typeParam === "movie" || typeParam === "series" ? typeParam : "all";
   const [activeTab, setActiveTab] = useState<WatchStatus>(initialTab);
-  const [typeFilter, setTypeFilter] = useState<"all" | MediaType>("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | MediaType>(initialType);
+  const restoredScrollRef = useRef<string | null>(null);
+
+  const currentUrl =
+    typeFilter === "all"
+      ? `/watchlist?tab=${activeTab}`
+      : `/watchlist?tab=${activeTab}&type=${typeFilter}`;
+
+  useEffect(() => {
+    replaceUrlQuietly(currentUrl);
+  }, [currentUrl]);
 
   useEffect(() => {
     if (tabParam && TABS.includes(tabParam) && tabParam !== activeTab) {
       setActiveTab(tabParam);
     }
   }, [tabParam]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (items.length === 0 || restoredScrollRef.current === currentUrl) return;
+    const targetY = consumeScroll(currentUrl);
+    restoredScrollRef.current = currentUrl;
+    if (targetY !== null && targetY > 0) {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+        });
+      });
+    }
+  }, [items.length, currentUrl]);
 
   // Watchlist-specific Add Modal (default: From Archive, slider toggle -> Search TMDB)
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -286,7 +313,14 @@ function WatchlistContent() {
             return (
               <div
                 key={item.id}
-                onClick={() => router.push(`/title/${item.slug}?from=watchlist&tab=${activeTab}`)}
+                onClick={() => {
+                  saveScroll(currentUrl);
+                  router.push(
+                    `/title/${item.slug}?from=watchlist&tab=${activeTab}${
+                      typeFilter !== "all" ? `&type=${typeFilter}` : ""
+                    }`
+                  );
+                }}
                 className={`retro-card relative flex cursor-pointer flex-col gap-4 p-4 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center ${
                   hasBookmark ? "pr-14 sm:pr-[68px]" : ""
                 }`}
@@ -320,8 +354,13 @@ function WatchlistContent() {
                   </div>
                 )}
                 <Link
-                  href={`/title/${item.slug}?from=watchlist&tab=${activeTab}`}
-                  onClick={(e) => e.stopPropagation()}
+                  href={`/title/${item.slug}?from=watchlist&tab=${activeTab}${
+                    typeFilter !== "all" ? `&type=${typeFilter}` : ""
+                  }`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    saveScroll(currentUrl);
+                  }}
                   className="w-[74px] shrink-0"
                 >
                   <CinemaPoster item={item} size="sm" showCatalogNo={false} />
@@ -330,8 +369,13 @@ function WatchlistContent() {
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
-                      href={`/title/${item.slug}?from=watchlist&tab=${activeTab}`}
-                      onClick={(e) => e.stopPropagation()}
+                      href={`/title/${item.slug}?from=watchlist&tab=${activeTab}${
+                        typeFilter !== "all" ? `&type=${typeFilter}` : ""
+                      }`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        saveScroll(currentUrl);
+                      }}
                       className="font-display text-xl font-extrabold text-[#342821] hover:text-[#bf574f]"
                     >
                       {item.title}
@@ -376,8 +420,14 @@ function WatchlistContent() {
                   className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end"
                 >
                   <div className="flex items-center gap-1 font-ticket text-xs font-bold text-[#bf574f]">
-                    <Star className="h-3.5 w-3.5 fill-[#bf574f] text-[#bf574f]" />
-                    <span>{item.communityRating.toFixed(1)}</span>
+                    {item.communityRating > 0 ? (
+                      <>
+                        <Star className="h-3.5 w-3.5 fill-[#bf574f] text-[#bf574f]" />
+                        <span>{item.communityRating.toFixed(1)}</span>
+                      </>
+                    ) : (
+                      <span className="text-[#9e8e7e]">—</span>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
