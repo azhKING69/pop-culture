@@ -475,18 +475,6 @@ function WatchlistContent() {
                         <span className="bg-[#eae1c9] px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase text-[#5c4b3f]">
                           {item.type}
                         </span>
-                        {item.type === "movie" && activeTab === "watchlist" && (
-                          <span className="inline-flex items-center gap-0.5 font-ticket text-[11px] font-bold text-[#bf574f] sm:hidden">
-                            {item.communityRating > 0 ? (
-                              <>
-                                <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
-                                {item.communityRating.toFixed(1)}
-                              </>
-                            ) : (
-                              <span className="text-[#9e8e7e]">—</span>
-                            )}
-                          </span>
-                        )}
                       </div>
 
                       <p className="line-clamp-2 text-[11px] text-[#5c4b3f] sm:line-clamp-none sm:text-xs">
@@ -520,31 +508,29 @@ function WatchlistContent() {
                       )}
                     </div>
 
-                    {/* Mobile inline actions for Movies (removes dead white space beside poster) */}
+                    {/* Mobile inline actions for Movies (no redundant status dropdown!) */}
                     {item.type === "movie" && (
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        className="flex flex-nowrap items-center justify-between gap-1.5 pt-0.5 sm:hidden"
+                        className="flex flex-nowrap items-center justify-between gap-2 pt-0.5 sm:hidden"
                       >
-                        {activeTab !== "watchlist" && (
-                          <div className="flex shrink-0 items-center gap-1 font-ticket text-[11px] font-bold text-[#bf574f]">
-                            {item.communityRating > 0 ? (
-                              <>
-                                <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
-                                <span>{item.communityRating.toFixed(1)}</span>
-                              </>
-                            ) : (
-                              <span className="text-[#9e8e7e]">—</span>
-                            )}
-                          </div>
-                        )}
+                        <div className="flex shrink-0 items-center gap-1 font-ticket text-[11px] font-bold text-[#bf574f]">
+                          {item.communityRating > 0 ? (
+                            <>
+                              <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
+                              <span>{item.communityRating.toFixed(1)}</span>
+                            </>
+                          ) : (
+                            <span className="text-[#9e8e7e]">—</span>
+                          )}
+                        </div>
 
                         <div className="flex flex-nowrap items-center gap-1.5">
                           {activeTab === "watchlist" && (
                             <button
                               type="button"
                               onClick={() => setStatus(item.id, "watching")}
-                              className="inline-flex h-8 shrink-0 items-center gap-1 bg-[#3f7d7e] px-2 text-[10px] font-bold uppercase text-[#f6f0df]"
+                              className="inline-flex h-8 shrink-0 items-center gap-1 bg-[#3f7d7e] px-2.5 text-[10px] font-bold uppercase text-[#f6f0df]"
                             >
                               <Play className="h-3 w-3" /> Start
                             </button>
@@ -554,30 +540,11 @@ function WatchlistContent() {
                             <button
                               type="button"
                               onClick={() => setStatus(item.id, "completed")}
-                              className="inline-flex h-8 shrink-0 items-center gap-1 bg-[#342821] px-2 text-[10px] font-bold uppercase text-[#f6f0df]"
+                              className="inline-flex h-8 shrink-0 items-center gap-1 bg-[#342821] px-2.5 text-[10px] font-bold uppercase text-[#f6f0df]"
                             >
                               <CheckCircle2 className="h-3 w-3" /> Done
                             </button>
                           )}
-
-                          <RetroSelect
-                            value={item.status}
-                            onChange={(v) => setStatus(item.id, v as WatchStatus)}
-                            size="sm"
-                            className={
-                              activeTab === "completed"
-                                ? "w-[112px] shrink-0"
-                                : "w-[96px] shrink-0"
-                            }
-                            ariaLabel={`Status for ${item.title}`}
-                            options={[
-                              { value: "archive", label: "In Archive" },
-                              ...TABS.map((s) => ({
-                                value: s,
-                                label: STATUS_META[s].label,
-                              })),
-                            ]}
-                          />
 
                           <button
                             type="button"
@@ -638,20 +605,22 @@ function WatchlistContent() {
                       </button>
                     )}
 
-                    <RetroSelect
-                      value={item.status}
-                      onChange={(v) => setStatus(item.id, v as WatchStatus)}
-                      size="sm"
-                      className="w-[112px] sm:w-[126px] sm:[&_button]:!h-9 sm:[&_button]:!text-xs"
-                      ariaLabel={`Status for ${item.title}`}
-                      options={[
-                        { value: "archive", label: "In Archive" },
-                        ...TABS.map((s) => ({
-                          value: s,
-                          label: STATUS_META[s].label,
-                        })),
-                      ]}
-                    />
+                    <div className="hidden sm:block">
+                      <RetroSelect
+                        value={item.status}
+                        onChange={(v) => setStatus(item.id, v as WatchStatus)}
+                        size="sm"
+                        className="w-[126px] [&_button]:!h-9 [&_button]:!text-xs"
+                        ariaLabel={`Status for ${item.title}`}
+                        options={[
+                          { value: "archive", label: "In Archive" },
+                          ...TABS.map((s) => ({
+                            value: s,
+                            label: STATUS_META[s].label,
+                          })),
+                        ]}
+                      />
+                    </div>
 
                     <button
                       type="button"
