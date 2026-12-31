@@ -892,11 +892,11 @@ export default function TitleDetailPage() {
         <section className="space-y-3 sm:space-y-4">
           <h2 className="font-display text-xl font-extrabold text-[#bf574f] sm:text-2xl">Related Titles</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 md:grid-cols-4 lg:grid-cols-5">
-            {related.map(({ item: r, reason }) => (
+            {related.map(({ item: r, reason }, idx) => (
               <Link
                 key={r.id}
                 href={`/title/${r.slug}?from=title&back=${encodeURIComponent(item.slug)}`}
-                className="group space-y-2"
+                className={`group space-y-2 ${idx === 4 ? "hidden lg:block" : ""}`}
               >
                 <div className="relative transition-transform duration-200 group-hover:-translate-y-1">
                   <CinemaPoster item={r} size="md" />
