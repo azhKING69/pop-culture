@@ -145,6 +145,8 @@ function DiscoverContent() {
   const [viewMode, setViewMode] = useState<"grid" | "table">(initialView);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [pickOpen, setPickOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(Boolean(initialQ));
+  const mobileSearchRef = useRef<HTMLInputElement>(null);
   const restoredScrollRef = useRef(false);
   const skipNextResetRef = useRef(true);
   const didMountSyncRef = useRef(false);
@@ -514,14 +516,99 @@ function DiscoverContent() {
 
       {/* Filters */}
       <div className="retro-card space-y-2.5 p-3 sm:space-y-3.5 sm:p-5">
-        <div className="flex flex-col gap-2.5 sm:gap-3 lg:flex-row lg:items-center">
+        {/* Mobile Row 1: [Search Icon] [Sort] [Movies/Series Toggle] (expands Search when clicked) */}
+        <div className="sm:hidden">
+          {mobileSearchOpen ? (
+            <div className="relative flex items-center gap-1.5">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
+                <input
+                  ref={mobileSearchRef}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search title, director, actor..."
+                  className="h-9 w-full border border-[#bf574f] bg-[#eae1c9] pl-9 pr-8 text-xs text-[#342821] placeholder-[#7d6b5c] focus:outline-none"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7d6b5c] hover:text-[#bf574f]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen(false)}
+                aria-label="Close search"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileSearchOpen(true);
+                  window.setTimeout(() => mobileSearchRef.current?.focus(), 30);
+                }}
+                aria-label="Search"
+                title="Search"
+                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center border transition-colors ${
+                  query
+                    ? "border-[#bf574f] bg-[#bf574f] text-[#f6f0df]"
+                    : "border-[#5c4b3f]/32 bg-[#eae1c9] text-[#342821]"
+                }`}
+              >
+                <Search className="h-4 w-4" />
+              </button>
+
+              <RetroSelect
+                value={sortBy}
+                onChange={(v) => setSortBy(v as SortKey)}
+                className="min-w-0 flex-1"
+                ariaLabel="Sort titles"
+                options={[
+                  { value: "rating", label: "Sort: Highest Rated" },
+                  { value: "year", label: "Sort: Release Year" },
+                  { value: "title", label: "Sort: A – Z" },
+                  { value: "runtime", label: "Sort: Runtime" },
+                  { value: "added", label: "Sort: Recently Added" },
+                ]}
+              />
+
+              <button
+                type="button"
+                onClick={() =>
+                  setTypeFilter((t) => (t === "movie" ? "series" : "movie"))
+                }
+                className={`ribbon-pill h-9 shrink-0 px-3 text-[11px] font-bold transition-colors ${
+                  typeFilter === "movie"
+                    ? "bg-[#342821] text-[#f6f0df]"
+                    : "bg-[#3f7d7e] text-[#f6f0df]"
+                }`}
+                aria-label="Toggle Movies or Series"
+              >
+                {typeFilter === "movie" ? "Movies" : "Series"}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Row 1: untouched */}
+        <div className="hidden gap-3 sm:flex sm:flex-col lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search title, director, actor, country, year..."
-              className="h-9 w-full border border-[#5c4b3f]/32 bg-[#eae1c9] pl-9 pr-8 text-xs text-[#342821] placeholder-[#7d6b5c] focus:border-[#bf574f] focus:outline-none sm:text-sm"
+              className="h-9 w-full border border-[#5c4b3f]/32 bg-[#eae1c9] pl-9 pr-8 text-sm text-[#342821] placeholder-[#7d6b5c] focus:border-[#bf574f] focus:outline-none"
             />
             {query && (
               <button
@@ -534,7 +621,7 @@ function DiscoverContent() {
             )}
           </div>
 
-          <div className="flex flex-nowrap items-center gap-1.5 sm:flex-wrap sm:justify-center sm:gap-2 lg:justify-end">
+          <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-end">
             {(["movie", "series"] as const).map((t) => (
               <button
                 key={t}
@@ -555,7 +642,7 @@ function DiscoverContent() {
             <RetroSelect
               value={sortBy}
               onChange={(v) => setSortBy(v as SortKey)}
-              className="min-w-0 flex-1 sm:w-[186px] sm:flex-none"
+              className="w-[186px]"
               ariaLabel="Sort titles"
               options={[
                 { value: "rating", label: "Sort: Highest Rated" },
@@ -635,23 +722,8 @@ function DiscoverContent() {
 
             <button
               type="button"
-              onClick={() => setFavoritesOnly((f) => !f)}
-              aria-label="Favorites"
-              title="Favorites"
-              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 text-xs font-bold leading-none transition-colors sm:w-auto sm:px-3.5 ${
-                favoritesOnly
-                  ? "border border-[#bf574f] bg-[#bf574f] text-[#f6f0df]"
-                  : "border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f] hover:border-[#bf574f] hover:text-[#bf574f]"
-              }`}
-            >
-              <Heart className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} />
-              <span className="hidden sm:inline">Favorites</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setEditorsOnly((e) => !e)}
-              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 px-3 text-xs font-bold leading-none transition-colors sm:w-auto sm:px-3.5 ${
+              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 px-3 text-xs font-bold leading-none transition-colors sm:order-2 sm:w-auto sm:px-3.5 ${
                 editorsOnly
                   ? "border border-[#342821] bg-[#342821] text-[#eae1c9]"
                   : "border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f] hover:border-[#342821] hover:text-[#342821]"
@@ -659,6 +731,21 @@ function DiscoverContent() {
             >
               <Sparkles className={`h-3.5 w-3.5 ${editorsOnly ? "text-[#62a5a6]" : ""}`} />
               <span>Editor&apos;s</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFavoritesOnly((f) => !f)}
+              aria-label="Favorites"
+              title="Favorites"
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 text-xs font-bold leading-none transition-colors sm:order-1 sm:w-auto sm:px-3.5 ${
+                favoritesOnly
+                  ? "border border-[#bf574f] bg-[#bf574f] text-[#f6f0df]"
+                  : "border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f] hover:border-[#bf574f] hover:text-[#bf574f]"
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} />
+              <span className="hidden sm:inline">Favorites</span>
             </button>
           </div>
 
