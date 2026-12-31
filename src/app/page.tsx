@@ -216,7 +216,7 @@ export default function HomePage() {
       <div className="filmstrip-wrapper relative z-10 w-full shrink-0 overflow-hidden bg-[#241b16]">
         <div className="filmstrip-sprockets" />
         <div
-          className="filmstrip-track gap-2 py-1.5 sm:gap-3.5 sm:py-3"
+          className="filmstrip-track gap-2.5 py-2.5 sm:gap-3.5 sm:py-3"
           style={{
             animationDuration: `${Math.max(40, Math.round((reelItems.length / 2) * 4.5))}s`,
           }}
@@ -227,7 +227,7 @@ export default function HomePage() {
               <Link
                 key={`${item.id}-${idx}`}
                 href={`/title/${item.slug}?from=home`}
-                className={`group relative w-[72px] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[118px] lg:w-[126px] ${
+                className={`group relative w-[136px] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[118px] lg:w-[126px] ${
                   isActive ? "ring-2 ring-[#eae1c9]" : "opacity-90 hover:opacity-100"
                 }`}
                 title={item.title}
@@ -366,7 +366,7 @@ export default function HomePage() {
                   pointerStartX.current = null;
                 }}
                 onDragStart={(e) => e.preventDefault()}
-                className={`relative flex min-w-0 select-none items-center justify-center gap-2 sm:gap-3 ${
+                className={`relative flex min-w-0 select-none items-center justify-center gap-1.5 sm:gap-3 ${
                   watchingNow.length > 1 ? "cursor-grab active:cursor-grabbing" : ""
                 }`}
                 style={{ touchAction: "pan-y" }}
@@ -379,13 +379,13 @@ export default function HomePage() {
                       goPrev();
                     }}
                     aria-label="Previous title"
-                    className="z-20 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16]"
+                    className="z-20 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16] sm:h-8 sm:w-8"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                 )}
 
-                <div className="flex items-center justify-center gap-3">
+                <div className="flex items-center justify-center sm:gap-3">
                   {prevShow && (
                     <button
                       type="button"
@@ -393,7 +393,7 @@ export default function HomePage() {
                         if (didSwipe.current) return;
                         goPrev();
                       }}
-                      className="hidden w-[112px] shrink-0 -rotate-3 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:block lg:w-[122px] xl:w-[136px]"
+                      className="relative z-0 -mr-8 mt-5 w-[82px] shrink-0 -rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:mr-0 sm:mt-0 sm:w-[112px] sm:-rotate-3 lg:w-[122px] xl:w-[136px]"
                       title={prevShow.title}
                     >
                       <CinemaPoster item={prevShow} size="sm" />
@@ -408,7 +408,7 @@ export default function HomePage() {
                         didSwipe.current = false;
                       }
                     }}
-                    className="w-[216px] shrink-0 transition-transform duration-300 hover:scale-[1.03] sm:w-[228px] xl:w-[248px]"
+                    className="relative z-10 w-[162px] shrink-0 transition-transform duration-300 hover:scale-[1.03] sm:w-[228px] xl:w-[248px]"
                   >
                     <CinemaPoster item={activeShow} size="md" />
                   </Link>
@@ -420,7 +420,7 @@ export default function HomePage() {
                         if (didSwipe.current) return;
                         goNext();
                       }}
-                      className="hidden w-[112px] shrink-0 rotate-3 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:block lg:w-[122px] xl:w-[136px]"
+                      className="relative z-0 -ml-8 mt-5 w-[82px] shrink-0 rotate-6 opacity-85 transition-all duration-200 hover:scale-105 hover:rotate-0 hover:opacity-100 sm:ml-0 sm:mt-0 sm:w-[112px] sm:rotate-3 lg:w-[122px] xl:w-[136px]"
                       title={nextShow.title}
                     >
                       <CinemaPoster item={nextShow} size="sm" />
@@ -436,7 +436,7 @@ export default function HomePage() {
                       goNext();
                     }}
                     aria-label="Next title"
-                    className="z-20 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16]"
+                    className="z-20 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#241b16]/80 text-[#eae1c9] shadow-md transition-all hover:scale-105 hover:bg-[#241b16] sm:h-8 sm:w-8"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -462,15 +462,17 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-center gap-4 sm:gap-5">
+              <div className="flex items-center justify-center sm:gap-5">
                 {items.slice(0, 3).map((show, i) => (
                   <Link
                     key={show.id}
                     href={`/title/${show.slug}?from=home`}
                     className={`shrink-0 transition-transform duration-200 hover:-translate-y-1.5 ${
                       i === 1
-                        ? "w-[172px] sm:w-[248px] lg:w-[268px]"
-                        : "hidden w-[150px] opacity-92 sm:block lg:w-[168px]"
+                        ? "relative z-10 w-[154px] sm:w-[248px] lg:w-[268px]"
+                        : i === 0
+                        ? "relative z-0 -mr-6 mt-4 w-[88px] -rotate-6 opacity-90 sm:mr-0 sm:mt-0 sm:w-[150px] sm:rotate-0 sm:opacity-92 lg:w-[168px]"
+                        : "relative z-0 -ml-6 mt-4 w-[88px] rotate-6 opacity-90 sm:ml-0 sm:mt-0 sm:w-[150px] sm:rotate-0 sm:opacity-92 lg:w-[168px]"
                     }`}
                   >
                     <CinemaPoster item={show} size={i === 1 ? "md" : "sm"} />
