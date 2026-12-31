@@ -307,7 +307,7 @@ export default function HomePage() {
   const progress = activeShow ? getSeriesProgress(activeShow) : null;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden animate-fade-up sm:h-auto sm:min-h-[calc(100svh-73px)] sm:overflow-visible lg:min-h-[calc(100vh-73px)]">
+    <div className="flex min-h-full flex-col animate-fade-up sm:min-h-[calc(100svh-73px)] lg:min-h-[calc(100vh-73px)]">
       {/* 1. 35mm Celluloid Filmstrip Marquee */}
       <div className="filmstrip-wrapper relative z-10 w-full shrink-0 overflow-hidden bg-[#241b16]">
         <div className="filmstrip-sprockets" />
@@ -324,7 +324,7 @@ export default function HomePage() {
               <Link
                 key={`${item.id}-${idx}`}
                 href={`/title/${item.slug}?from=home`}
-                className={`group relative w-[clamp(88px,15.5dvh,136px)] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[clamp(96px,15dvh,126px)] ${
+                className={`group relative w-[clamp(84px,14.5dvh,136px)] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[clamp(96px,15dvh,126px)] ${
                   isActive ? "ring-2 ring-[#eae1c9]" : "opacity-90 hover:opacity-100"
                 }`}
                 title={item.title}
@@ -351,7 +351,7 @@ export default function HomePage() {
       </div>
 
       {/* 2. Terracotta Stage — CONTINUE WATCHING (fills remaining desktop viewport cleanly) */}
-      <section className="band-red relative flex flex-1 flex-col justify-center overflow-hidden">
+      <section className="band-red relative flex flex-1 flex-col justify-start overflow-x-hidden sm:justify-center sm:overflow-hidden">
         {activeShow && (
           <div
             key={`num-${safeIdx}`}
@@ -496,7 +496,7 @@ export default function HomePage() {
                   </button>
                 )}
 
-                <div className="relative flex h-[clamp(165px,27dvh,230px)] w-full max-w-[330px] items-center justify-center sm:h-[clamp(260px,42dvh,360px)] sm:max-w-[460px] xl:h-[clamp(290px,44dvh,390px)] xl:max-w-[500px]">
+                <div className="relative flex h-[clamp(156px,24.5dvh,230px)] w-full max-w-[330px] items-center justify-center sm:h-[clamp(260px,42dvh,360px)] sm:max-w-[460px] xl:h-[clamp(290px,44dvh,390px)] xl:max-w-[500px]">
                   {watchingNow.map((show, idx) => {
                     const offset = getCircularOffset(idx, safeIdx, watchingNow.length);
                     const p = Math.max(-1, Math.min(1, dragX / 120));
@@ -561,7 +561,7 @@ export default function HomePage() {
                           transition: transitionStyle,
                           pointerEvents: isVisible ? "auto" : "none",
                         }}
-                        className="absolute w-[clamp(106px,17dvh,144px)] will-change-transform sm:w-[clamp(168px,26dvh,224px)] xl:w-[clamp(186px,28dvh,244px)]"
+                        className="absolute w-[clamp(96px,15.2dvh,144px)] will-change-transform sm:w-[clamp(168px,26dvh,224px)] xl:w-[clamp(186px,28dvh,244px)]"
                       >
                         {offset === 0 ? (
                           <Link
