@@ -8,6 +8,7 @@ import {
   BookOpen,
   Film,
   FolderHeart,
+  Home,
   Layers,
   Search,
   Settings,
@@ -30,9 +31,13 @@ const RIGHT_NAV = [
   { href: "/watchlist", label: "Watchlist" },
 ];
 
-const MOBILE_TABS = [
+const MOBILE_LEFT_TABS = [
+  { href: "/", label: "Home", Icon: Home },
   { href: "/discover", label: "Archive", Icon: Film },
   { href: "/lists", label: "Franchises", Icon: Layers },
+];
+
+const MOBILE_RIGHT_TABS = [
   { href: "/diary", label: "Diary", Icon: BookOpen },
   { href: "/my-lists", label: "My Lists", Icon: FolderHeart },
   { href: "/watchlist", label: "Watchlist", Icon: Bookmark },
@@ -208,9 +213,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Primary navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-dashed border-[#5c4b3f]/40 bg-[#f6f0df]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_-10px_rgba(36,27,22,0.22)] backdrop-blur-md lg:hidden"
       >
-        <div className="mx-auto grid h-[58px] max-w-[640px] grid-cols-6">
-          {MOBILE_TABS.map(({ href, label, Icon }) => {
-            const active = !commandOpen && pathname.startsWith(href);
+        <div className="mx-auto grid h-[60px] max-w-[640px] grid-cols-7 items-stretch px-0.5">
+          {MOBILE_LEFT_TABS.map(({ href, label, Icon }) => {
+            const active =
+              !commandOpen &&
+              (href === "/" ? pathname === "/" : pathname.startsWith(href));
             return (
               <Link
                 key={href}
@@ -218,7 +225,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => {
                   if (commandOpen) setCommandOpen(false);
                 }}
-                className={`relative flex flex-col items-center justify-center gap-1 transition-colors ${
+                className={`relative flex min-w-0 flex-col items-center justify-center gap-1 transition-colors ${
                   active
                     ? "text-[#bf574f]"
                     : "text-[#6b5a4d] hover:text-[#342821]"
@@ -227,44 +234,66 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-2 top-0 h-[2px] bg-[#bf574f]"
+                    className="absolute inset-x-1.5 top-0 h-[2px] bg-[#bf574f]"
                   />
                 )}
                 <Icon
-                  className="h-[18px] w-[18px]"
+                  className="h-[17px] w-[17px] shrink-0"
                   strokeWidth={active ? 2.35 : 1.85}
                 />
-                <span className="font-display text-[9px] font-bold leading-none tracking-[-0.01em]">
+                <span className="whitespace-nowrap font-display text-[8.5px] font-bold leading-none tracking-[-0.02em]">
                   {label}
                 </span>
               </Link>
             );
           })}
 
-          <button
-            type="button"
-            onClick={() => setCommandOpen(true)}
-            aria-label="Search"
-            className={`relative flex flex-col items-center justify-center gap-1 transition-colors ${
-              commandOpen
-                ? "text-[#bf574f]"
-                : "text-[#6b5a4d] hover:text-[#342821]"
-            }`}
-          >
-            {commandOpen && (
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-2 top-0 h-[2px] bg-[#bf574f]"
-              />
-            )}
-            <Search
-              className="h-[18px] w-[18px]"
-              strokeWidth={commandOpen ? 2.35 : 1.85}
-            />
-            <span className="font-display text-[9px] font-bold leading-none tracking-[-0.01em]">
-              Search
-            </span>
-          </button>
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Search"
+              className={`flex h-11 w-11 items-center justify-center rounded-full border-2 bg-[#bf574f] text-[#f6f0df] shadow-[0_6px_14px_-4px_rgba(191,87,79,0.55)] transition-transform active:scale-95 ${
+                commandOpen
+                  ? "border-[#342821] ring-2 ring-[#bf574f]/40"
+                  : "border-[#eae1c9]"
+              }`}
+            >
+              <Search className="h-[19px] w-[19px]" strokeWidth={2.4} />
+            </button>
+          </div>
+
+          {MOBILE_RIGHT_TABS.map(({ href, label, Icon }) => {
+            const active = !commandOpen && pathname.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => {
+                  if (commandOpen) setCommandOpen(false);
+                }}
+                className={`relative flex min-w-0 flex-col items-center justify-center gap-1 transition-colors ${
+                  active
+                    ? "text-[#bf574f]"
+                    : "text-[#6b5a4d] hover:text-[#342821]"
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-1.5 top-0 h-[2px] bg-[#bf574f]"
+                  />
+                )}
+                <Icon
+                  className="h-[17px] w-[17px] shrink-0"
+                  strokeWidth={active ? 2.35 : 1.85}
+                />
+                <span className="whitespace-nowrap font-display text-[8.5px] font-bold leading-none tracking-[-0.02em]">
+                  {label}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </nav>
 
