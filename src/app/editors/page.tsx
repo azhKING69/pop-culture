@@ -85,7 +85,7 @@ function EditorsListsContent() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 md:grid-cols-4 lg:grid-cols-5">
             {listItems.map((it) => (
               <div key={it.id} onClickCapture={() => saveScroll(scrollKey)}>
                 <MediaCard
@@ -102,9 +102,9 @@ function EditorsListsContent() {
   }
 
   return (
-    <div className="space-y-8 animate-fade-up">
-      <div className="border-b border-dashed border-[#5c4b3f]/45 pb-5">
-        <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
+    <div className="space-y-5 animate-fade-up sm:space-y-8">
+      <div className="border-b border-dashed border-[#5c4b3f]/45 pb-3 sm:pb-5">
+        <h1 className="font-display text-[26px] font-extrabold leading-none text-[#bf574f] sm:text-5xl">
           Editor&apos;s
         </h1>
       </div>
@@ -116,7 +116,7 @@ function EditorsListsContent() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
           {editorLists.map((list) => {
             const isFavorites = list.id === "favorites" || Boolean(list.locked);
             const allEntries = list.itemIds
@@ -154,7 +154,7 @@ function EditorsListsContent() {
                   <span className="truncate">{list.name}</span>
                 </div>
 
-                <div className="retro-card mt-2 flex w-full flex-1 flex-col p-3.5 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-[#bf574f]/65">
+                <div className="retro-card mt-1.5 flex w-full flex-1 flex-col p-2.5 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-[#bf574f]/65 sm:mt-2 sm:p-3.5">
                   <div className="relative aspect-[1/1.06] w-full">
                     {preview.length > 0 ? (
                       preview.map((it, idx) => {

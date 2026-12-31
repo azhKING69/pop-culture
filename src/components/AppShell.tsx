@@ -76,8 +76,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="relative z-10 flex min-h-screen flex-col bg-[#eae1c9] text-[#342821]">
       {/* Cream Retro Header with Split Nav & Huge Centered Wordmark (No Logo) */}
       <header className="sticky top-0 z-40 bg-[#eae1c9]">
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-3 border-b border-dashed border-[#5c4b3f]/45 py-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:py-5">
+        <div className="mx-auto max-w-[1280px] px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-2 border-b border-dashed border-[#5c4b3f]/45 py-2.5 sm:gap-3 sm:py-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:py-5">
             {/* Left Nav */}
             <nav className="hidden items-center gap-5 lg:flex">
               {LEFT_NAV.map(({ href, label }) => {
@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="group justify-self-start leading-none lg:justify-self-center"
               aria-label="pop-culture home"
             >
-              {renderBrandWordmark("text-[20px] sm:text-[26px] lg:text-[32px]")}
+              {renderBrandWordmark("text-[18px] sm:text-[26px] lg:text-[32px]")}
             </Link>
 
             {/* Right Nav + Compact Actions */}
@@ -198,7 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {isHome ? (
           children
         ) : (
-          <div className="mx-auto max-w-[1220px] px-4 py-8 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[1220px] px-3 py-4 sm:px-6 sm:py-8 lg:px-8">
             {children}
           </div>
         )}

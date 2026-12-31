@@ -110,21 +110,22 @@ export default function DiaryPage() {
   };
 
   return (
-    <div className="space-y-8 animate-fade-up">
-      <div className="flex flex-col justify-between gap-4 border-b border-dashed border-[#5c4b3f]/45 pb-5 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
-            Diary
-          </h1>
-        </div>
+    <div className="space-y-5 animate-fade-up sm:space-y-8">
+      <div className="flex flex-row items-center justify-between gap-2 border-b border-dashed border-[#5c4b3f]/45 pb-3 sm:items-end sm:gap-4 sm:pb-5">
+        <h1 className="font-display text-[26px] font-extrabold leading-none text-[#bf574f] sm:text-5xl">
+          Diary
+        </h1>
 
-        <div className="flex flex-wrap items-center gap-2 self-start">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setShareStoryOpen(true)}
-            className="inline-flex h-10 items-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] px-3.5 text-xs font-bold text-[#342821] transition-colors hover:border-[#bf574f] hover:text-[#bf574f]"
+            aria-label="Share Card"
+            title="Share Card"
+            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#bf574f] hover:text-[#bf574f] sm:h-10 sm:w-auto sm:px-3.5"
           >
-            <Share2 className="h-3.5 w-3.5" /> Share Card
+            <Share2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">Share Card</span>
           </button>
           <button
             type="button"
@@ -133,9 +134,12 @@ export default function DiaryPage() {
               setTitleQuery("");
               setComposerOpen(true);
             }}
-            className="ribbon-btn ribbon-btn-red"
+            aria-label="Log Watch"
+            title="Log Watch"
+            className="ribbon-btn ribbon-btn-red ribbon-icon-mobile"
           >
-            <Plus className="h-3.5 w-3.5" /> Log Watch
+            <Plus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">Log Watch</span>
           </button>
         </div>
       </div>
@@ -145,7 +149,7 @@ export default function DiaryPage() {
           <p className="font-display text-2xl font-bold text-[#342821]">No diary entries yet</p>
         </div>
       ) : (
-        <div className="space-y-10">
+        <div className="space-y-6 sm:space-y-10">
           {grouped.map(([monthKey, entries]) => (
             <section key={monthKey} className="space-y-4">
               <div className="flex items-center gap-4">
@@ -170,7 +174,7 @@ export default function DiaryPage() {
                         saveScroll("/diary");
                         router.push(`/title/${item.slug}?from=diary`);
                       }}
-                      className="retro-card group flex cursor-pointer flex-col gap-4 p-4 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center"
+                      className="retro-card group flex cursor-pointer flex-col gap-3 p-3 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center sm:gap-4 sm:p-4"
                     >
                       <div className="flex items-center gap-2 bg-[#bf574f] px-3 py-2 text-[#f6f0df] sm:w-20 sm:shrink-0 sm:flex-col sm:gap-0 sm:text-center">
                         <span className="font-ticket text-[10px] uppercase">

@@ -229,28 +229,32 @@ function WatchlistContent() {
   };
 
   return (
-    <div className="space-y-6 animate-fade-up">
-      <div className="flex flex-col justify-between gap-4 border-b border-dashed border-[#5c4b3f]/45 pb-5 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
-            Watchlist
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 self-start">
+    <div className="space-y-4 animate-fade-up sm:space-y-6">
+      <div className="flex flex-row items-center justify-between gap-2 border-b border-dashed border-[#5c4b3f]/45 pb-3 sm:items-end sm:gap-4 sm:pb-5">
+        <h1 className="font-display text-[26px] font-extrabold leading-none text-[#bf574f] sm:text-5xl">
+          Watchlist
+        </h1>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             disabled={tabItems.length === 0}
             onClick={() => setPickForMeOpen(true)}
-            className="inline-flex h-10 items-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] px-3.5 text-xs font-bold text-[#342821] transition-colors hover:border-[#bf574f] hover:text-[#bf574f] disabled:cursor-not-allowed disabled:opacity-45"
+            aria-label="Pick for Me"
+            title="Pick for Me"
+            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#bf574f] hover:text-[#bf574f] disabled:cursor-not-allowed disabled:opacity-45 sm:h-10 sm:w-auto sm:px-3.5"
           >
-            <Dices className="h-4 w-4" /> Pick for Me
+            <Dices className="h-4 w-4" />
+            <span className="hidden sm:inline">Pick for Me</span>
           </button>
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="ribbon-btn ribbon-btn-red"
+            aria-label={`Add to ${STATUS_META[activeTab].label}`}
+            title={`Add to ${STATUS_META[activeTab].label}`}
+            className="ribbon-btn ribbon-btn-red ribbon-icon-mobile"
           >
-            <Plus className="h-3.5 w-3.5" /> Add to {STATUS_META[activeTab].label}
+            <Plus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">Add to {STATUS_META[activeTab].label}</span>
           </button>
         </div>
       </div>
@@ -333,8 +337,8 @@ function WatchlistContent() {
                     }`
                   );
                 }}
-                className={`retro-card relative flex cursor-pointer flex-col gap-4 p-4 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center ${
-                  hasBookmark ? "pr-14 sm:pr-[68px]" : ""
+                className={`retro-card relative flex cursor-pointer flex-col gap-3 p-3 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${
+                  hasBookmark ? "pr-12 sm:pr-[68px]" : ""
                 }`}
               >
                 {hasBookmark && progress?.nextEpisode && (

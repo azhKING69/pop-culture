@@ -309,7 +309,7 @@ function ListsContent() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 md:grid-cols-4 lg:grid-cols-5">
             {listItems.map((it) => (
               <div key={it.id} onClickCapture={() => saveScroll(scrollKey)}>
                 <MediaCard
@@ -379,13 +379,11 @@ function ListsContent() {
   }
 
   return (
-    <div className="space-y-8 animate-fade-up">
-      <div className="flex flex-col justify-between gap-4 border-b border-dashed border-[#5c4b3f]/45 pb-5 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
-            Franchises
-          </h1>
-        </div>
+    <div className="space-y-5 animate-fade-up sm:space-y-8">
+      <div className="flex flex-row items-center justify-between gap-2 border-b border-dashed border-[#5c4b3f]/45 pb-3 sm:items-end sm:gap-4 sm:pb-5">
+        <h1 className="font-display text-[26px] font-extrabold leading-none text-[#bf574f] sm:text-5xl">
+          Franchises
+        </h1>
         <button
           type="button"
           onClick={() => {
@@ -394,13 +392,16 @@ function ListsContent() {
             setDescription("");
             setCreateOpen(true);
           }}
-          className="ribbon-btn ribbon-btn-red self-start"
+          aria-label="New Franchise"
+          title="New Franchise"
+          className="ribbon-btn ribbon-btn-red ribbon-icon-mobile shrink-0"
         >
-          <Plus className="h-3.5 w-3.5" /> New Franchise
+          <Plus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+          <span className="hidden sm:inline">New Franchise</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
         {[...lists]
           .sort((a, b) =>
             a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
@@ -434,7 +435,7 @@ function ListsContent() {
                 <span className="truncate">{list.name}</span>
               </div>
 
-              <div className="retro-card mt-2 flex w-full flex-1 flex-col p-3.5 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-[#bf574f]/65">
+              <div className="retro-card mt-1.5 flex w-full flex-1 flex-col p-2.5 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-[#bf574f]/65 sm:mt-2 sm:p-3.5">
                 {/* Cascading 3-card stacked poster deck (latest on top) */}
                 <div className="relative aspect-[1/1.06] w-full">
                   {preview.length > 0 ? (

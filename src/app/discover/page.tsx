@@ -458,29 +458,30 @@ function DiscoverContent() {
   }, [query, statusFilter, genreFilter, decadeFilter, languageFilter, providerFilter, favoritesOnly, editorsOnly]);
 
   return (
-    <div className="space-y-6 animate-fade-up">
+    <div className="space-y-4 animate-fade-up sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-dashed border-[#5c4b3f]/45 pb-5 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
-            Archive
-          </h1>
-        </div>
+      <div className="flex flex-row items-center justify-between gap-2 border-b border-dashed border-[#5c4b3f]/45 pb-3 sm:items-end sm:gap-4 sm:pb-5">
+        <h1 className="font-display text-[26px] font-extrabold leading-none text-[#bf574f] sm:text-5xl">
+          Archive
+        </h1>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             disabled={filtered.length === 0}
             onClick={() => setPickOpen(true)}
-            className="inline-flex h-10 items-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] px-3.5 text-xs font-bold text-[#342821] transition-colors hover:border-[#bf574f] hover:text-[#bf574f] disabled:cursor-not-allowed disabled:opacity-45"
+            aria-label="Pick for Me"
+            title="Pick for Me"
+            className="inline-flex h-9 w-9 items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#bf574f] hover:text-[#bf574f] disabled:cursor-not-allowed disabled:opacity-45 sm:h-10 sm:w-auto sm:px-3.5"
           >
-            <Dices className="h-4 w-4" /> Pick for Me
+            <Dices className="h-4 w-4" />
+            <span className="hidden sm:inline">Pick for Me</span>
           </button>
-          <div className="flex h-10 border border-[#5c4b3f]/30 bg-[#f6f0df]">
+          <div className="flex h-9 border border-[#5c4b3f]/30 bg-[#f6f0df] sm:h-10">
             <button
               type="button"
               onClick={() => setViewMode("grid")}
-              className={`flex h-full w-10 items-center justify-center transition-colors ${
+              className={`flex h-full w-9 items-center justify-center transition-colors sm:w-10 ${
                 viewMode === "grid" ? "bg-[#3f7d7e] text-[#f6f0df]" : "text-[#5c4b3f] hover:text-[#bf574f]"
               }`}
               aria-label="Grid view"
@@ -490,7 +491,7 @@ function DiscoverContent() {
             <button
               type="button"
               onClick={() => setViewMode("table")}
-              className={`flex h-full w-10 items-center justify-center transition-colors ${
+              className={`flex h-full w-9 items-center justify-center transition-colors sm:w-10 ${
                 viewMode === "table" ? "bg-[#3f7d7e] text-[#f6f0df]" : "text-[#5c4b3f] hover:text-[#bf574f]"
               }`}
               aria-label="Table view"
@@ -501,23 +502,26 @@ function DiscoverContent() {
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
-            className="ribbon-btn ribbon-btn-red"
+            aria-label="Add Title"
+            title="Add Title"
+            className="ribbon-btn ribbon-btn-red ribbon-icon-mobile"
           >
-            <Plus className="h-3.5 w-3.5" /> Add Title
+            <Plus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">Add Title</span>
           </button>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="retro-card space-y-3.5 p-4 sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="retro-card space-y-2.5 p-3 sm:space-y-3.5 sm:p-5">
+        <div className="flex flex-col gap-2.5 sm:gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search title, director, actor, country, year..."
-              className="h-9 w-full border border-[#5c4b3f]/32 bg-[#eae1c9] pl-9 pr-8 text-sm text-[#342821] placeholder-[#7d6b5c] focus:border-[#bf574f] focus:outline-none"
+              className="h-9 w-full border border-[#5c4b3f]/32 bg-[#eae1c9] pl-9 pr-8 text-xs text-[#342821] placeholder-[#7d6b5c] focus:border-[#bf574f] focus:outline-none sm:text-sm"
             />
             {query && (
               <button
@@ -530,7 +534,7 @@ function DiscoverContent() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-end">
+          <div className="flex flex-nowrap items-center gap-1.5 sm:flex-wrap sm:justify-center sm:gap-2 lg:justify-end">
             {(["movie", "series"] as const).map((t) => (
               <button
                 key={t}
@@ -538,7 +542,7 @@ function DiscoverContent() {
                 onClick={() => {
                   setTypeFilter(t);
                 }}
-                className={`ribbon-pill ${
+                className={`ribbon-pill shrink-0 ${
                   typeFilter === t
                     ? "bg-[#342821] text-[#f6f0df]"
                     : "bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
@@ -551,7 +555,7 @@ function DiscoverContent() {
             <RetroSelect
               value={sortBy}
               onChange={(v) => setSortBy(v as SortKey)}
-              className="w-[186px]"
+              className="min-w-0 flex-1 sm:w-[186px] sm:flex-none"
               ariaLabel="Sort titles"
               options={[
                 { value: "rating", label: "Sort: Highest Rated" },
@@ -564,11 +568,11 @@ function DiscoverContent() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2 border-t border-dashed border-[#5c4b3f]/25 pt-3.5">
+        <div className="grid grid-cols-2 gap-2 border-t border-dashed border-[#5c4b3f]/25 pt-2.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:pt-3.5">
           <RetroSelect
             value={statusFilter}
             onChange={(v) => setStatusFilter(v as "all" | WatchStatus)}
-            className="w-[136px]"
+            className="w-full sm:w-[136px]"
             ariaLabel="Filter by status"
             options={[
               { value: "all", label: "All Statuses" },
@@ -584,7 +588,7 @@ function DiscoverContent() {
           <RetroSelect
             value={genreFilter}
             onChange={setGenreFilter}
-            className="w-[134px]"
+            className="w-full sm:w-[134px]"
             ariaLabel="Filter by genre"
             options={[
               { value: "all", label: "All Genres" },
@@ -595,7 +599,7 @@ function DiscoverContent() {
           <RetroSelect
             value={decadeFilter}
             onChange={setDecadeFilter}
-            className="w-[136px]"
+            className="w-full sm:w-[136px]"
             ariaLabel="Filter by decade"
             options={[
               { value: "all", label: "All Decades" },
@@ -606,7 +610,7 @@ function DiscoverContent() {
           <RetroSelect
             value={languageFilter}
             onChange={setLanguageFilter}
-            className="w-[146px]"
+            className="w-full sm:w-[146px]"
             ariaLabel="Filter by language"
             options={[
               { value: "all", label: "All Languages" },
@@ -617,7 +621,7 @@ function DiscoverContent() {
           <RetroSelect
             value={providerFilter}
             onChange={setProviderFilter}
-            className="w-[162px]"
+            className="col-span-2 w-full sm:col-span-1 sm:w-[162px]"
             ariaLabel="Filter by streaming platform"
             options={[
               {
@@ -631,7 +635,7 @@ function DiscoverContent() {
           <button
             type="button"
             onClick={() => setFavoritesOnly((f) => !f)}
-            className={`inline-flex h-9 items-center justify-center gap-1.5 px-3.5 text-xs font-bold leading-none transition-colors ${
+            className={`inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-xs font-bold leading-none transition-colors sm:w-auto sm:px-3.5 ${
               favoritesOnly
                 ? "border border-[#bf574f] bg-[#bf574f] text-[#f6f0df]"
                 : "border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f] hover:border-[#bf574f] hover:text-[#bf574f]"
@@ -644,7 +648,7 @@ function DiscoverContent() {
           <button
             type="button"
             onClick={() => setEditorsOnly((e) => !e)}
-            className={`inline-flex h-9 items-center justify-center gap-1.5 px-3.5 text-xs font-bold leading-none transition-colors ${
+            className={`inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-xs font-bold leading-none transition-colors sm:w-auto sm:px-3.5 ${
               editorsOnly
                 ? "border border-[#342821] bg-[#342821] text-[#eae1c9]"
                 : "border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f] hover:border-[#342821] hover:text-[#342821]"
@@ -665,7 +669,7 @@ function DiscoverContent() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-9 items-center px-2 text-xs font-bold text-[#bf574f] underline underline-offset-4 hover:text-[#9c423b]"
+              className="col-span-2 inline-flex h-8 items-center justify-center px-2 text-xs font-bold text-[#bf574f] underline underline-offset-4 hover:text-[#9c423b] sm:col-span-1 sm:h-9"
             >
               Reset
             </button>
@@ -686,7 +690,7 @@ function DiscoverContent() {
         </div>
       ) : viewMode === "grid" ? (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 md:grid-cols-4 lg:grid-cols-5">
             {visibleItems.map((item) => (
               <div
                 key={item.id}

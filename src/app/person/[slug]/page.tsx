@@ -406,8 +406,8 @@ function PersonContent() {
       </div>
 
       {/* Header Card */}
-      <section className="retro-card grid grid-cols-1 gap-6 p-6 sm:p-7 md:grid-cols-[190px_1fr]">
-        <div className="mx-auto w-[170px] shrink-0 md:mx-0 md:w-full">
+      <section className="retro-card grid grid-cols-1 gap-4 p-4 sm:gap-6 sm:p-7 md:grid-cols-[190px_1fr]">
+        <div className="mx-auto w-[132px] shrink-0 sm:w-[170px] md:mx-0 md:w-full">
           <div className="bg-[#f6f0df] p-[7px] shadow-[0_10px_24px_-12px_rgba(42,30,22,0.42)]">
             <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#342821]">
               {profile?.profileUrl ? (
@@ -472,7 +472,7 @@ function PersonContent() {
               </button>
             </div>
 
-            <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
+            <h1 className="font-display text-2xl font-extrabold text-[#bf574f] sm:text-5xl">
               {shownName}
             </h1>
 
@@ -651,7 +651,7 @@ function PersonContent() {
           </div>
         ) : (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 md:grid-cols-4 lg:grid-cols-5">
               {filteredArchive.slice(0, visibleCount).map((m) => (
                 <div
                   key={m.item.id}

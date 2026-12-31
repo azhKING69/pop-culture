@@ -223,7 +223,7 @@ export function PickForMeModal({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#241b16]/65 p-4 backdrop-blur-[3px]"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#241b16]/65 p-3 backdrop-blur-[3px] sm:p-4"
       onClick={onClose}
     >
       <div
@@ -401,7 +401,7 @@ export function PickForMeModal({
         {/* STAGE 3: Revealed Vintage Screening Ticket */}
         {stage === "revealed" && liveItem && (
           <div className="animate-fade-up">
-            <div className="grid grid-cols-1 gap-6 p-5 sm:grid-cols-[200px_1fr] sm:p-6">
+            <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-[200px_1fr] sm:gap-6 sm:p-6">
               {/* Left: 2:3 Polaroid Poster */}
               <Link
                 href={detailHrefBuilder(liveItem)}
@@ -409,7 +409,7 @@ export function PickForMeModal({
                   onBeforeNavigate?.();
                   onClose();
                 }}
-                className="mx-auto block w-[170px] shrink-0 transition-transform duration-200 hover:-translate-y-0.5 sm:mx-0 sm:w-full"
+                className="mx-auto block w-[136px] shrink-0 transition-transform duration-200 hover:-translate-y-0.5 sm:mx-0 sm:w-full"
               >
                 <CinemaPoster item={liveItem} size="md" />
               </Link>

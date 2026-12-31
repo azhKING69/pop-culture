@@ -384,7 +384,7 @@ export function ShareTicketModal({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#241b16]/70 p-4 backdrop-blur-[3px]"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#241b16]/70 p-2.5 backdrop-blur-[3px] sm:p-4"
       onClick={onClose}
     >
       <div
@@ -411,12 +411,12 @@ export function ShareTicketModal({
           </button>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto p-5 sm:grid-cols-[1fr_280px] sm:p-6">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-3.5 sm:grid-cols-[1fr_280px] sm:gap-6 sm:p-6">
           {/* Live PNG Canvas Preview */}
-          <div className="relative flex items-center justify-center bg-[#dfd4b7] p-4">
+          <div className="relative flex items-center justify-center bg-[#dfd4b7] p-2.5 sm:p-4">
             <canvas
               ref={canvasRef}
-              className={`max-h-[66vh] w-auto max-w-full shadow-[0_18px_36px_-14px_rgba(36,27,22,0.45)] ${
+              className={`max-h-[44vh] w-auto max-w-full shadow-[0_18px_36px_-14px_rgba(36,27,22,0.45)] sm:max-h-[66vh] ${
                 isSingle ? "aspect-[4/5]" : "aspect-[9/16]"
               }`}
             />

@@ -211,12 +211,12 @@ export default function HomePage() {
   const progress = activeShow ? getSeriesProgress(activeShow) : null;
 
   return (
-    <div className="flex min-h-[calc(100vh-73px)] flex-col animate-fade-up">
+    <div className="flex min-h-[calc(100svh-50px)] flex-col animate-fade-up sm:min-h-[calc(100vh-73px)]">
       {/* 1. 35mm Celluloid Filmstrip Marquee */}
       <div className="filmstrip-wrapper relative z-10 w-full shrink-0 overflow-hidden bg-[#241b16]">
         <div className="filmstrip-sprockets" />
         <div
-          className="filmstrip-track gap-3.5 py-3"
+          className="filmstrip-track gap-2 py-1.5 sm:gap-3.5 sm:py-3"
           style={{
             animationDuration: `${Math.max(40, Math.round((reelItems.length / 2) * 4.5))}s`,
           }}
@@ -227,7 +227,7 @@ export default function HomePage() {
               <Link
                 key={`${item.id}-${idx}`}
                 href={`/title/${item.slug}?from=home`}
-                className={`group relative w-[108px] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[118px] lg:w-[126px] ${
+                className={`group relative w-[72px] shrink-0 overflow-hidden transition-all duration-200 hover:scale-105 sm:w-[118px] lg:w-[126px] ${
                   isActive ? "ring-2 ring-[#eae1c9]" : "opacity-90 hover:opacity-100"
                 }`}
                 title={item.title}
@@ -264,12 +264,12 @@ export default function HomePage() {
           </div>
         )}
 
-        <div className="relative z-10 mx-auto w-full max-w-[1280px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
-          <div className="mb-5 flex items-center gap-4">
+        <div className="relative z-10 mx-auto w-full max-w-[1280px] px-3.5 py-3.5 sm:px-6 sm:py-6 lg:px-8">
+          <div className="mb-2.5 flex items-center gap-3 sm:mb-5 sm:gap-4">
             <div className="retro-rule-line-light" />
             <span
               onClick={handleSecretHeadingClick}
-              className="select-none font-display text-sm font-bold uppercase tracking-[0.08em] text-[#f6f0df]"
+              className="select-none font-display text-xs font-bold uppercase tracking-[0.08em] text-[#f6f0df] sm:text-sm"
             >
               Continue Watching
             </span>
@@ -277,10 +277,10 @@ export default function HomePage() {
           </div>
 
           {activeShow && progress ? (
-            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
+            <div className="grid grid-cols-1 items-center gap-4 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
               {/* Left — Fixed 50% Active Show Info */}
-              <div className="min-w-0 space-y-4 lg:pr-4">
-                <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-0 space-y-2.5 sm:space-y-4 lg:pr-4">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   <span className="bg-[#241b16] px-2.5 py-1 font-ticket text-[10px] font-bold uppercase tracking-[0.16em] text-[#eae1c9]">
                     {activeShow.type === "series" ? "Series" : "Movie"} · {activeShow.year}
                   </span>
@@ -295,27 +295,27 @@ export default function HomePage() {
                   )}
                 </div>
 
-                <h1 className="break-words font-brand text-3xl font-black uppercase leading-[1.03] tracking-[-0.01em] text-[#f6f0df] sm:text-4xl lg:text-[42px] xl:text-[46px]">
+                <h1 className="break-words font-brand text-[22px] font-black uppercase leading-[1.03] tracking-[-0.01em] text-[#f6f0df] sm:text-4xl lg:text-[42px] xl:text-[46px]">
                   {activeShow.title}
                 </h1>
 
                 {/* Episode Progress Bar */}
                 {activeShow.type === "series" && (
-                  <div className="max-w-md space-y-1.5 pt-1">
-                    <div className="flex items-center justify-between font-ticket text-xs font-bold text-[#f6f0df]">
+                  <div className="max-w-md space-y-1 pt-0.5 sm:space-y-1.5 sm:pt-1">
+                    <div className="flex items-center justify-between font-ticket text-[11px] font-bold text-[#f6f0df] sm:text-xs">
                       <span>
                         {progress.watched} / {progress.total} episodes watched
                       </span>
                       <span>{progress.percent}%</span>
                     </div>
-                    <div className="h-2.5 w-full bg-[#241b16]/55">
+                    <div className="h-2 w-full bg-[#241b16]/55 sm:h-2.5">
                       <div
                         className="h-full bg-[#eae1c9] transition-all duration-300"
                         style={{ width: `${progress.percent}%` }}
                       />
                     </div>
                     {progress.nextEpisode && (
-                      <p className="text-xs font-semibold text-[#f6f0df]/90">
+                      <p className="truncate text-[11px] font-semibold text-[#f6f0df]/90 sm:text-xs">
                         Up next: S{progress.nextEpisode.season}E{progress.nextEpisode.episode}
                         {progress.nextEpisode.title ? ` — ${progress.nextEpisode.title}` : ""}
                       </p>
@@ -323,7 +323,7 @@ export default function HomePage() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-3 pt-2">
+                <div className="flex flex-wrap items-center gap-2 pt-0.5 sm:gap-3 sm:pt-2">
                   {progress.nextEpisode && (
                     <button
                       type="button"
@@ -351,7 +351,7 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => setStatus(activeShow.id, "completed")}
-                    className="text-xs font-bold uppercase tracking-[0.08em] text-[#f6f0df] underline underline-offset-4 hover:text-[#241b16]"
+                    className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#f6f0df] underline underline-offset-4 hover:text-[#241b16] sm:text-xs"
                   >
                     Mark Finished
                   </button>
@@ -408,7 +408,7 @@ export default function HomePage() {
                         didSwipe.current = false;
                       }
                     }}
-                    className="w-[205px] shrink-0 transition-transform duration-300 hover:scale-[1.03] sm:w-[228px] xl:w-[248px]"
+                    className="w-[154px] shrink-0 transition-transform duration-300 hover:scale-[1.03] sm:w-[228px] xl:w-[248px]"
                   >
                     <CinemaPoster item={activeShow} size="md" />
                   </Link>
@@ -446,7 +446,7 @@ export default function HomePage() {
           ) : (
             <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
               <div className="min-w-0 space-y-4 lg:pr-4">
-                <h1 className="font-brand text-3xl font-black uppercase leading-[1.04] text-[#f6f0df] sm:text-5xl">
+                <h1 className="font-brand text-2xl font-black uppercase leading-[1.04] text-[#f6f0df] sm:text-5xl">
                   Nothing Playing Yet
                 </h1>
                 <p className="max-w-lg text-sm leading-relaxed text-[#f6f0df]/90 sm:text-[15px]">
@@ -469,7 +469,7 @@ export default function HomePage() {
                     href={`/title/${show.slug}?from=home`}
                     className={`shrink-0 transition-transform duration-200 hover:-translate-y-1.5 ${
                       i === 1
-                        ? "w-[220px] sm:w-[248px] lg:w-[268px]"
+                        ? "w-[172px] sm:w-[248px] lg:w-[268px]"
                         : "hidden w-[150px] opacity-92 sm:block lg:w-[168px]"
                     }`}
                   >

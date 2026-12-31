@@ -96,11 +96,11 @@ export function MediaCard({
       )}
 
       {/* Meta caption */}
-      <div className="mt-2.5 space-y-0.5">
-        <div className="flex items-center justify-between gap-2">
+      <div className="mt-1.5 space-y-0.5 sm:mt-2.5">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2">
           <Link
             href={targetHref}
-            className={`truncate font-display text-[15px] font-bold transition-colors ${
+            className={`truncate font-display text-[13px] font-bold transition-colors sm:text-[15px] ${
               onDarkBand
                 ? "text-[#f6f0df] group-hover:text-[#342821]"
                 : "text-[#342821] group-hover:text-[#bf574f]"
@@ -127,7 +127,7 @@ export function MediaCard({
         </div>
         <Link href={targetHref} className="flex items-center justify-between gap-2">
           <p
-            className={`truncate text-xs ${
+            className={`truncate text-[11px] sm:text-xs ${
               onDarkBand ? "text-[#f6f0df]/80" : "text-[#5c4b3f]"
             }`}
           >

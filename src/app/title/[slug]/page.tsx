@@ -420,7 +420,7 @@ export default function TitleDetailPage() {
   };
 
   return (
-    <div className="space-y-8 animate-fade-up">
+    <div className="space-y-5 animate-fade-up sm:space-y-8">
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
@@ -449,9 +449,9 @@ export default function TitleDetailPage() {
       </div>
 
       {/* Main Detail Card */}
-      <section className="retro-card grid grid-cols-1 gap-8 p-6 sm:p-8 lg:grid-cols-[260px_1fr]">
-        <div className="space-y-4">
-          <div className="mx-auto max-w-[240px] lg:max-w-none">
+      <section className="retro-card grid grid-cols-1 gap-5 p-4 sm:gap-8 sm:p-8 lg:grid-cols-[260px_1fr]">
+        <div className="space-y-3 sm:space-y-4">
+          <div className="mx-auto max-w-[172px] sm:max-w-[240px] lg:max-w-none">
             <CinemaPoster item={item} size="lg" />
           </div>
 
@@ -501,7 +501,7 @@ export default function TitleDetailPage() {
               </button>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4">
               <button
                 type="button"
                 onClick={() =>
@@ -583,7 +583,7 @@ export default function TitleDetailPage() {
                 {item.endYear ? `–${item.endYear}` : ""}
               </span>
             </div>
-            <h1 className="mt-2 font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
+            <h1 className="mt-2 font-display text-2xl font-extrabold text-[#bf574f] sm:text-5xl">
               {item.title}
             </h1>
             {item.originalTitle && (
@@ -889,9 +889,9 @@ export default function TitleDetailPage() {
       )}
 
       {related.length > 0 && (
-        <section className="space-y-4">
-          <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">Related Titles</h2>
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <section className="space-y-3 sm:space-y-4">
+          <h2 className="font-display text-xl font-extrabold text-[#bf574f] sm:text-2xl">Related Titles</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 md:grid-cols-4 lg:grid-cols-5">
             {related.map(({ item: r, reason }) => (
               <Link
                 key={r.id}

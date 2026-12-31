@@ -24,16 +24,16 @@ export default function SettingsPage() {
 
   return (
     <div className="flex min-h-[calc(100vh-150px)] flex-col animate-fade-up">
-      <div className="space-y-8">
-        <div className="border-b border-dashed border-[#5c4b3f]/45 pb-5">
-          <h1 className="font-display text-4xl font-extrabold text-[#bf574f] sm:text-5xl">
+      <div className="space-y-5 sm:space-y-8">
+        <div className="border-b border-dashed border-[#5c4b3f]/45 pb-3 sm:pb-5">
+          <h1 className="font-display text-[26px] font-extrabold leading-none text-[#bf574f] sm:text-5xl">
             Settings
           </h1>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <section className="retro-card flex flex-col justify-between space-y-4 p-6">
-            <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+          <section className="retro-card flex flex-col justify-between space-y-3 p-4 sm:space-y-4 sm:p-6">
+            <h2 className="font-display text-xl font-extrabold text-[#bf574f] sm:text-2xl">
               JSON Backup
             </h2>
             <div className="flex flex-wrap gap-3">
@@ -61,8 +61,8 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          <section className="flex flex-col justify-between space-y-4 border-2 border-dashed border-[#bf574f] bg-[#f6f0df] p-6">
-            <h2 className="font-display text-2xl font-extrabold text-[#bf574f]">
+          <section className="flex flex-col justify-between space-y-3 border-2 border-dashed border-[#bf574f] bg-[#f6f0df] p-4 sm:space-y-4 sm:p-6">
+            <h2 className="font-display text-xl font-extrabold text-[#bf574f] sm:text-2xl">
               Reset Personal Data
             </h2>
             <div>
