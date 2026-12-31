@@ -148,7 +148,7 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-[#342821]/55 px-4 pt-[12vh] backdrop-blur-[2px]"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-[#342821]/55 px-4 pt-[8vh] backdrop-blur-[2px] sm:pt-[10vh]"
       onClick={() => setCommandOpen(false)}
     >
       <div
@@ -173,7 +173,7 @@ export function CommandPalette() {
           </button>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto p-3">
+        <div className="max-h-[78vh] overflow-y-auto p-3 pb-4">
           <button
             type="button"
             onClick={() => {
