@@ -10,6 +10,7 @@ export async function GET(req: NextRequest) {
   const metaOnly = sp.get("meta") === "1";
   const chunkParam = sp.get("chunk");
   const extrasOnly = sp.get("extras") === "1";
+  const providersOnly = sp.get("providers") === "1";
   const versionPin = sp.get("v");
 
   const db = getAdminDb();
@@ -60,6 +61,26 @@ export async function GET(req: NextRequest) {
           editorLists: Array.isArray(editorsData?.lists) ? editorsData.lists : [],
         },
         { headers: { "Cache-Control": chunkCacheHeader } }
+      );
+    }
+
+    // 2.5 Shared India Watch Providers compact map (served once from edge CDN — 0 TMDB traffic per visitor)
+    if (providersOnly) {
+      const snap = await db.collection("catalog").doc("providers_in").get();
+      const data = snap.data() as {
+        region?: string;
+        dict?: string[];
+        map?: Record<string, number[]>;
+        updatedAt?: string;
+      } | undefined;
+      return NextResponse.json(
+        {
+          region: data?.region || "IN",
+          dict: Array.isArray(data?.dict) ? data.dict : [],
+          map: data?.map && typeof data.map === "object" ? data.map : {},
+          updatedAt: data?.updatedAt || null,
+        },
+        { headers: { "Cache-Control": "public, s-maxage=21600, stale-while-revalidate=86400" } }
       );
     }
 

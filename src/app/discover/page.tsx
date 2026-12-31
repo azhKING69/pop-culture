@@ -13,7 +13,9 @@ import { RetroSelect } from "@/components/RetroSelect";
 type SortKey = "rating" | "year" | "title" | "added" | "runtime";
 
 const PROVIDERS_CACHE_KEY = "popculture_providers_in_v1";
+const SHARED_PROVIDERS_CACHE_KEY = "popculture_shared_providers_in_v1";
 const PROVIDERS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const SHARED_PROVIDERS_TTL_MS = 6 * 60 * 60 * 1000;
 const PAGE_SIZE = 50;
 
 interface CachedProviderEntry {
@@ -42,28 +44,91 @@ function DiscoverContent() {
     }
   }, [typeParam]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Load cached India streaming providers populated when visiting detail pages
-  // (avoids blasting TMDB with thousands of batch requests at large archive scale)
+  // Load shared India streaming providers map once (CDN-cached, 0 TMDB calls per visitor)
+  // and overlay any fresher per-browser entries cached from visiting detail pages.
   useEffect(() => {
     if (items.length === 0) return;
-    let cache: Record<string, CachedProviderEntry> = {};
+    let cancelled = false;
+
+    const readLocalOverlay = (): Record<string, string[]> => {
+      const overlay: Record<string, string[]> = {};
+      try {
+        const raw = window.localStorage.getItem(PROVIDERS_CACHE_KEY);
+        if (!raw) return overlay;
+        const cache = JSON.parse(raw) as Record<string, CachedProviderEntry>;
+        const now = Date.now();
+        for (const [id, hit] of Object.entries(cache)) {
+          if (hit && Array.isArray(hit.names) && now - (hit.updatedAt || 0) < PROVIDERS_TTL_MS) {
+            overlay[id] = hit.names;
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      return overlay;
+    };
+
+    const decodeShared = (dict: string[], map: Record<string, number[]>): Record<string, string[]> => {
+      const decoded: Record<string, string[]> = {};
+      for (const [id, idxs] of Object.entries(map)) {
+        if (Array.isArray(idxs)) {
+          decoded[id] = idxs.map((i) => dict[i]).filter(Boolean);
+        }
+      }
+      return decoded;
+    };
+
+    const overlay = readLocalOverlay();
+    let needsFetch = true;
+
     try {
-      const raw = window.localStorage.getItem(PROVIDERS_CACHE_KEY);
-      if (raw) cache = JSON.parse(raw);
+      const rawShared = window.localStorage.getItem(SHARED_PROVIDERS_CACHE_KEY);
+      if (rawShared) {
+        const parsed = JSON.parse(rawShared) as {
+          dict?: string[];
+          map?: Record<string, number[]>;
+          fetchedAt?: number;
+        };
+        if (Array.isArray(parsed.dict) && parsed.map) {
+          setProviderMap({ ...decodeShared(parsed.dict, parsed.map), ...overlay });
+          if (Date.now() - (parsed.fetchedAt || 0) < SHARED_PROVIDERS_TTL_MS) {
+            needsFetch = false;
+          }
+        } else {
+          setProviderMap(overlay);
+        }
+      } else {
+        setProviderMap(overlay);
+      }
     } catch {
-      cache = {};
+      setProviderMap(overlay);
     }
 
-    const now = Date.now();
-    const initialMap: Record<string, string[]> = {};
-    for (const it of items) {
-      const hit = cache[it.id];
-      if (hit && Array.isArray(hit.names) && now - (hit.updatedAt || 0) < PROVIDERS_TTL_MS) {
-        initialMap[it.id] = hit.names;
-      }
-    }
-    setProviderMap(initialMap);
-  }, [items]);
+    if (!needsFetch) return;
+
+    fetch("/api/catalog/latest?providers=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { dict?: string[]; map?: Record<string, number[]> } | null) => {
+        if (cancelled || !data || !Array.isArray(data.dict) || !data.map) return;
+        const decoded = decodeShared(data.dict, data.map);
+        setProviderMap({ ...decoded, ...readLocalOverlay() });
+        try {
+          window.localStorage.setItem(
+            SHARED_PROVIDERS_CACHE_KEY,
+            JSON.stringify({ dict: data.dict, map: data.map, fetchedAt: Date.now() })
+          );
+        } catch {
+          // ignore quota errors
+        }
+      })
+      .catch(() => {
+        // leave local overlay intact on error
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [items.length]);
   const [statusFilter, setStatusFilter] = useState<"all" | WatchStatus>("all");
   const [genreFilter, setGenreFilter] = useState<string>("all");
   const [decadeFilter, setDecadeFilter] = useState<string>("all");
