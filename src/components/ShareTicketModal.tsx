@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -40,9 +40,15 @@ export function ShareTicketModal({
   item,
 }: ShareTicketModalProps) {
   const { items, diary, getById, notify } = useArchive();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const swapInputRef = useRef<HTMLInputElement>(null);
   const renderSeqRef = useRef(0);
+
+  const attachCanvas = useCallback((node: HTMLCanvasElement | null) => {
+    canvasRef.current = node;
+    setCanvasEl(node);
+  }, []);
 
   const isSingle = Boolean(entry && item);
 
@@ -319,8 +325,9 @@ export function ShareTicketModal({
 
   // Re-render canvas offscreen with a sequence token so fast edits or initial localStorage hydration
   // can never overlap two async draws (e.g. "pop-culture" + "@handle") on the same canvas.
+  // Depends on `canvasEl` so mounting inside <ModalPortal> always triggers an immediate draw.
   useEffect(() => {
-    if (!open || !canvasRef.current) return;
+    if (!open || !canvasEl) return;
     const seq = ++renderSeqRef.current;
     setRendering(true);
 
@@ -334,13 +341,12 @@ export function ShareTicketModal({
           handle,
         });
       }
-      if (seq !== renderSeqRef.current || !canvasRef.current) return;
-      const target = canvasRef.current;
-      target.width = offscreen.width;
-      target.height = offscreen.height;
-      const ctx = target.getContext("2d");
+      if (seq !== renderSeqRef.current) return;
+      canvasEl.width = offscreen.width;
+      canvasEl.height = offscreen.height;
+      const ctx = canvasEl.getContext("2d");
       if (ctx) {
-        ctx.clearRect(0, 0, target.width, target.height);
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
         ctx.drawImage(offscreen, 0, 0);
       }
     };
@@ -350,7 +356,7 @@ export function ShareTicketModal({
       .finally(() => {
         if (seq === renderSeqRef.current) setRendering(false);
       });
-  }, [open, isSingle, entry, item, handle, recapData]);
+  }, [open, canvasEl, isSingle, entry, item, handle, recapData]);
 
   if (!open) return null;
 
@@ -454,7 +460,7 @@ export function ShareTicketModal({
           {/* Live PNG Canvas Preview */}
           <div className="relative flex shrink-0 items-center justify-center bg-[#dfd4b7] p-2 sm:p-4">
             <canvas
-              ref={canvasRef}
+              ref={attachCanvas}
               className={`${
                 mobileEditOpen ? "max-h-[34vh]" : "max-h-[62vh]"
               } w-auto max-w-full shadow-[0_14px_28px_-12px_rgba(36,27,22,0.45)] sm:max-h-[66vh] sm:shadow-[0_18px_36px_-14px_rgba(36,27,22,0.45)] ${
