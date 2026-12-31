@@ -618,45 +618,49 @@ function DiscoverContent() {
             ]}
           />
 
-          <RetroSelect
-            value={providerFilter}
-            onChange={setProviderFilter}
-            className="col-span-2 w-full sm:col-span-1 sm:w-[162px]"
-            ariaLabel="Filter by streaming platform"
-            options={[
-              {
-                value: "all",
-                label: "Watch Here",
-              },
-              ...allProviders.map((p) => ({ value: p, label: p })),
-            ]}
-          />
+          <div className="col-span-2 flex items-center gap-2 sm:contents">
+            <RetroSelect
+              value={providerFilter}
+              onChange={setProviderFilter}
+              className="min-w-0 flex-1 sm:w-[162px] sm:flex-none"
+              ariaLabel="Filter by streaming platform"
+              options={[
+                {
+                  value: "all",
+                  label: "Watch Here",
+                },
+                ...allProviders.map((p) => ({ value: p, label: p })),
+              ]}
+            />
 
-          <button
-            type="button"
-            onClick={() => setFavoritesOnly((f) => !f)}
-            className={`inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-xs font-bold leading-none transition-colors sm:w-auto sm:px-3.5 ${
-              favoritesOnly
-                ? "border border-[#bf574f] bg-[#bf574f] text-[#f6f0df]"
-                : "border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f] hover:border-[#bf574f] hover:text-[#bf574f]"
-            }`}
-          >
-            <Heart className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} />
-            <span>Favorites</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setFavoritesOnly((f) => !f)}
+              aria-label="Favorites"
+              title="Favorites"
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 text-xs font-bold leading-none transition-colors sm:w-auto sm:px-3.5 ${
+                favoritesOnly
+                  ? "border border-[#bf574f] bg-[#bf574f] text-[#f6f0df]"
+                  : "border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f] hover:border-[#bf574f] hover:text-[#bf574f]"
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${favoritesOnly ? "fill-current" : ""}`} />
+              <span className="hidden sm:inline">Favorites</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setEditorsOnly((e) => !e)}
-            className={`inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-xs font-bold leading-none transition-colors sm:w-auto sm:px-3.5 ${
-              editorsOnly
-                ? "border border-[#342821] bg-[#342821] text-[#eae1c9]"
-                : "border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f] hover:border-[#342821] hover:text-[#342821]"
-            }`}
-          >
-            <Sparkles className={`h-3.5 w-3.5 ${editorsOnly ? "text-[#62a5a6]" : ""}`} />
-            <span>Editor&apos;s</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setEditorsOnly((e) => !e)}
+              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 px-3 text-xs font-bold leading-none transition-colors sm:w-auto sm:px-3.5 ${
+                editorsOnly
+                  ? "border border-[#342821] bg-[#342821] text-[#eae1c9]"
+                  : "border border-[#5c4b3f]/32 bg-[#eae1c9] text-[#5c4b3f] hover:border-[#342821] hover:text-[#342821]"
+              }`}
+            >
+              <Sparkles className={`h-3.5 w-3.5 ${editorsOnly ? "text-[#62a5a6]" : ""}`} />
+              <span>Editor&apos;s</span>
+            </button>
+          </div>
 
           {(query ||
             statusFilter !== "all" ||
