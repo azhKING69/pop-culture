@@ -399,7 +399,7 @@ function WatchlistContent() {
                   );
                 }}
                 className={`retro-card relative flex cursor-pointer flex-col gap-2.5 p-3 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${
-                  hasBookmark ? "pr-11 sm:pr-[68px]" : ""
+                  hasBookmark ? "sm:pr-[68px]" : ""
                 }`}
               >
                 {hasBookmark && progress?.nextEpisode && (
@@ -431,7 +431,11 @@ function WatchlistContent() {
                   </div>
                 )}
 
-                <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
+                <div
+                  className={`flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4 ${
+                    hasBookmark ? "pr-11 sm:pr-0" : ""
+                  }`}
+                >
                   <Link
                     href={`/title/${item.slug}?from=watchlist&tab=${activeTab}${
                       typeFilter !== "all" ? `&type=${typeFilter}` : ""
