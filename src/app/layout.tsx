@@ -15,7 +15,6 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#eae1c9",
-  viewportFit: "cover",
 };
 
 const GOOGLE_FONTS_URL =
@@ -37,7 +36,7 @@ export default function RootLayout({
         />
         <link rel="stylesheet" href={GOOGLE_FONTS_URL} />
       </head>
-      <body className="min-h-screen bg-[#eae1c9] text-[#342821] antialiased">
+      <body className="bg-[#eae1c9] text-[#342821] antialiased lg:min-h-screen">
         <ArchiveProvider>
           <AppShell>{children}</AppShell>
         </ArchiveProvider>

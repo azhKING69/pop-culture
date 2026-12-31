@@ -94,13 +94,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div
       className={`relative z-10 flex flex-col bg-[#eae1c9] text-[#342821] ${
         isHome
-          ? "h-[100dvh] overflow-hidden overscroll-y-none sm:h-auto sm:min-h-screen sm:overflow-visible"
-          : "min-h-screen"
+          ? "h-[100dvh] overflow-hidden overscroll-y-none lg:h-auto lg:min-h-screen lg:overflow-visible"
+          : "min-h-[100dvh]"
       }`}
     >
       {/* Cream Retro Header with Split Nav & Huge Centered Wordmark (No Logo) */}
       <header
-        className={`sticky top-0 z-40 bg-[#eae1c9] pt-[calc(env(safe-area-inset-top)+1.25rem)] lg:pt-0 ${
+        className={`sticky top-0 z-40 shrink-0 bg-[#eae1c9] pt-1 lg:pt-0 ${
           isHome ? "" : "hidden lg:block"
         }`}
       >
@@ -198,11 +198,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main content: homepage uses full-bleed color bands, inner pages sit on warm cream paper */}
-      <main className={`flex-1 ${isHome ? "min-h-0" : ""}`}>
+      <main className={`flex flex-1 flex-col ${isHome ? "min-h-0" : ""}`}>
         {isHome ? (
           children
         ) : (
-          <div className="mx-auto max-w-[1220px] px-3 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto flex w-full max-w-[1220px] flex-1 flex-col px-3 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
             {children}
           </div>
         )}
