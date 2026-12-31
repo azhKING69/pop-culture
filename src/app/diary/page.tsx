@@ -174,13 +174,13 @@ export default function DiaryPage() {
                         saveScroll("/diary");
                         router.push(`/title/${item.slug}?from=diary`);
                       }}
-                      className="retro-card group flex cursor-pointer flex-col gap-3 p-3 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center sm:gap-4 sm:p-4"
+                      className="retro-card group flex cursor-pointer flex-row items-center gap-2.5 p-2.5 transition-all hover:border-[#bf574f]/65 sm:gap-4 sm:p-4"
                     >
-                      <div className="flex items-center gap-2 bg-[#bf574f] px-3 py-2 text-[#f6f0df] sm:w-20 sm:shrink-0 sm:flex-col sm:gap-0 sm:text-center">
-                        <span className="font-ticket text-[10px] uppercase">
+                      <div className="flex w-11 shrink-0 flex-col items-center justify-center bg-[#bf574f] px-1.5 py-2 text-center text-[#f6f0df] sm:w-20 sm:px-3">
+                        <span className="font-ticket text-[9px] uppercase sm:text-[10px]">
                           {dt.toLocaleDateString("en-US", { month: "short" })}
                         </span>
-                        <span className="font-display text-2xl font-extrabold leading-none">
+                        <span className="font-display text-lg font-extrabold leading-none sm:text-2xl">
                           {String(dt.getDate()).padStart(2, "0")}
                         </span>
                       </div>
@@ -191,68 +191,70 @@ export default function DiaryPage() {
                           e.stopPropagation();
                           saveScroll("/diary");
                         }}
-                        className="w-12 shrink-0"
+                        className="w-10 shrink-0 sm:w-12"
                       >
                         <CinemaPoster item={item} size="sm" showCatalogNo={false} />
                       </Link>
 
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
+                      <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                           <Link
                             href={`/title/${item.slug}?from=diary`}
                             onClick={(e) => {
                               e.stopPropagation();
                               saveScroll("/diary");
                             }}
-                            className="font-display text-xl font-extrabold text-[#342821] hover:text-[#bf574f]"
+                            className="truncate font-display text-sm font-extrabold text-[#342821] hover:text-[#bf574f] sm:text-xl"
                           >
                             {item.title}
                           </Link>
-                          <span className="font-ticket text-xs text-[#7d6b5c]">{item.year}</span>
+                          <span className="hidden font-ticket text-xs text-[#7d6b5c] sm:inline">{item.year}</span>
                           {entry.episodeRange && (
-                            <span className="bg-[#62a5a6] px-1.5 py-0.5 font-ticket text-[10px] font-bold text-[#f6f0df]">
+                            <span className="bg-[#62a5a6] px-1.5 py-0.5 font-ticket text-[9px] font-bold text-[#f6f0df] sm:text-[10px]">
                               {entry.episodeRange}
                             </span>
                           )}
                           {entry.rewatch && (
-                            <span className="inline-flex items-center gap-1 bg-[#342821] px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase text-[#eae1c9]">
+                            <span className="inline-flex items-center gap-0.5 bg-[#342821] px-1.5 py-0.5 font-ticket text-[8px] font-bold uppercase text-[#eae1c9] sm:gap-1 sm:text-[9px]">
                               <RotateCcw className="h-2.5 w-2.5" /> Rewatch
                             </span>
                           )}
                         </div>
-                        <p className="text-sm text-[#5c4b3f]">{entry.note}</p>
-                        <p className="font-ticket text-[10px] text-[#7d6b5c]">
+                        <p className="line-clamp-1 text-xs text-[#5c4b3f] sm:line-clamp-none sm:text-sm">{entry.note}</p>
+                        <p className="truncate font-ticket text-[9px] text-[#7d6b5c] sm:text-[10px]">
                           {entry.format || "Watch"} · {item.director}
                         </p>
                       </div>
 
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        className="flex shrink-0 items-center gap-3"
+                        className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3"
                       >
                         {entry.rating !== null && (
-                          <span className="inline-flex items-center gap-1 bg-[#eae1c9] px-2.5 py-1 font-ticket text-xs font-bold text-[#bf574f]">
-                            <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
+                          <span className="inline-flex items-center gap-1 bg-[#eae1c9] px-1.5 py-0.5 font-ticket text-[10px] font-bold text-[#bf574f] sm:px-2.5 sm:py-1 sm:text-xs">
+                            <Star className="h-2.5 w-2.5 fill-[#bf574f] text-[#bf574f] sm:h-3 sm:w-3" />
                             {entry.rating}
                           </span>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => setShareTarget({ entry, item })}
-                          aria-label={`Share ticket for ${item.title}`}
-                          title="Share ticket PNG"
-                          className="p-1 text-[#7d6b5c] hover:text-[#3f7d7e]"
-                        >
-                          <Share2 className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteDiaryEntry(entry.id)}
-                          aria-label="Delete entry"
-                          className="p-1 text-[#9e8e7e] hover:text-[#bf574f]"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <div className="flex items-center gap-1 sm:gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setShareTarget({ entry, item })}
+                            aria-label={`Share ticket for ${item.title}`}
+                            title="Share ticket PNG"
+                            className="p-1 text-[#7d6b5c] hover:text-[#3f7d7e]"
+                          >
+                            <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteDiaryEntry(entry.id)}
+                            aria-label="Delete entry"
+                            className="p-1 text-[#9e8e7e] hover:text-[#bf574f]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );

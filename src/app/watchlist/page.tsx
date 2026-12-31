@@ -260,8 +260,8 @@ function WatchlistContent() {
       </div>
 
       {/* Ribbon Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+        <div className="flex flex-nowrap gap-1.5 overflow-x-auto sm:flex-wrap sm:gap-2">
           {TABS.map((status) => {
             const active = activeTab === status;
             return (
@@ -272,7 +272,7 @@ function WatchlistContent() {
                   setActiveTab(status);
                   router.replace(`/watchlist?tab=${status}`, { scroll: false });
                 }}
-                className={`ribbon-pill ${
+                className={`ribbon-pill shrink-0 whitespace-nowrap max-sm:!h-7 max-sm:!pl-2.5 max-sm:!pr-4 max-sm:!text-[10.5px] ${
                   active
                     ? "bg-[#342821] text-[#f6f0df]"
                     : "bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
@@ -284,13 +284,13 @@ function WatchlistContent() {
           })}
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-nowrap gap-1.5 overflow-x-auto sm:gap-2">
           {(["all", "movie", "series"] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setTypeFilter(t)}
-              className={`ribbon-pill ${
+              className={`ribbon-pill shrink-0 whitespace-nowrap max-sm:!h-7 max-sm:!pl-2.5 max-sm:!pr-4 max-sm:!text-[10.5px] ${
                 typeFilter === t
                   ? "bg-[#342821] text-[#f6f0df]"
                   : "bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
@@ -322,7 +322,7 @@ function WatchlistContent() {
           </button>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           {tabItems.map((item) => {
             const progress = item.type === "series" ? getSeriesProgress(item) : null;
             const hasBookmark = Boolean(progress?.nextEpisode && activeTab === "watching");
@@ -337,14 +337,14 @@ function WatchlistContent() {
                     }`
                   );
                 }}
-                className={`retro-card relative flex cursor-pointer flex-col gap-3 p-3 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${
-                  hasBookmark ? "pr-12 sm:pr-[68px]" : ""
+                className={`retro-card relative flex cursor-pointer flex-col gap-2.5 p-3 transition-all hover:border-[#bf574f]/65 sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${
+                  hasBookmark ? "pr-11 sm:pr-[68px]" : ""
                 }`}
               >
                 {hasBookmark && progress?.nextEpisode && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute -top-px right-4 z-10 drop-shadow-[0_4px_6px_rgba(42,30,22,0.22)]"
+                    className="absolute -top-px right-2.5 z-10 drop-shadow-[0_4px_6px_rgba(42,30,22,0.22)] sm:right-4"
                   >
                     <button
                       type="button"
@@ -369,76 +369,81 @@ function WatchlistContent() {
                     </button>
                   </div>
                 )}
-                <Link
-                  href={`/title/${item.slug}?from=watchlist&tab=${activeTab}${
-                    typeFilter !== "all" ? `&type=${typeFilter}` : ""
-                  }`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    saveScroll(currentUrl);
-                  }}
-                  className="w-[74px] shrink-0"
-                >
-                  <CinemaPoster item={item} size="sm" showCatalogNo={false} />
-                </Link>
 
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/title/${item.slug}?from=watchlist&tab=${activeTab}${
-                        typeFilter !== "all" ? `&type=${typeFilter}` : ""
-                      }`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        saveScroll(currentUrl);
-                      }}
-                      className="font-display text-xl font-extrabold text-[#342821] hover:text-[#bf574f]"
-                    >
-                      {item.title}
-                    </Link>
-                    <span className="font-ticket text-xs text-[#7d6b5c]">({item.year})</span>
-                    <span className="bg-[#eae1c9] px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase text-[#5c4b3f]">
-                      {item.type}
-                    </span>
-                  </div>
+                <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
+                  <Link
+                    href={`/title/${item.slug}?from=watchlist&tab=${activeTab}${
+                      typeFilter !== "all" ? `&type=${typeFilter}` : ""
+                    }`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      saveScroll(currentUrl);
+                    }}
+                    className="w-[58px] shrink-0 sm:w-[74px]"
+                  >
+                    <CinemaPoster item={item} size="sm" showCatalogNo={false} />
+                  </Link>
 
-                  <p className="text-xs text-[#5c4b3f]">
-                    {item.director} · {item.genres.join(" / ")} ·{" "}
-                    {item.type === "series"
-                      ? `${progress?.total || 0} episodes`
-                      : formatRuntime(item.runtimeMinutes)}
-                  </p>
-
-                  {item.personalNotes && (
-                    <p className="text-xs italic text-[#7d6b5c]">{item.personalNotes}</p>
-                  )}
-
-                  {progress && item.type === "series" && (
-                    <div className="max-w-sm pt-1.5">
-                      <div className="flex items-center justify-between font-ticket text-[10px] font-semibold text-[#5c4b3f]">
-                        <span>
-                          {progress.watched}/{progress.total} episodes
-                        </span>
-                        <span>{progress.percent}%</span>
-                      </div>
-                      <div className="mt-1 h-2 w-full bg-[#ded2b4]">
-                        <div
-                          className="h-full bg-[#3f7d7e]"
-                          style={{ width: `${progress.percent}%` }}
-                        />
-                      </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <Link
+                        href={`/title/${item.slug}?from=watchlist&tab=${activeTab}${
+                          typeFilter !== "all" ? `&type=${typeFilter}` : ""
+                        }`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          saveScroll(currentUrl);
+                        }}
+                        className="font-display text-base font-extrabold leading-tight text-[#342821] hover:text-[#bf574f] sm:text-xl"
+                      >
+                        {item.title}
+                      </Link>
+                      <span className="font-ticket text-[11px] text-[#7d6b5c] sm:text-xs">({item.year})</span>
+                      <span className="bg-[#eae1c9] px-1.5 py-0.5 font-ticket text-[9px] font-bold uppercase text-[#5c4b3f]">
+                        {item.type}
+                      </span>
                     </div>
-                  )}
+
+                    <p className="line-clamp-2 text-[11px] text-[#5c4b3f] sm:line-clamp-none sm:text-xs">
+                      {item.director} · {item.genres.join(" / ")} ·{" "}
+                      {item.type === "series"
+                        ? `${progress?.total || 0} episodes`
+                        : formatRuntime(item.runtimeMinutes)}
+                    </p>
+
+                    {item.personalNotes && (
+                      <p className="line-clamp-1 text-[11px] italic text-[#7d6b5c] sm:line-clamp-none sm:text-xs">
+                        {item.personalNotes}
+                      </p>
+                    )}
+
+                    {progress && item.type === "series" && (
+                      <div className="max-w-sm pt-1">
+                        <div className="flex items-center justify-between font-ticket text-[10px] font-semibold text-[#5c4b3f]">
+                          <span>
+                            {progress.watched}/{progress.total} episodes
+                          </span>
+                          <span>{progress.percent}%</span>
+                        </div>
+                        <div className="mt-1 h-1.5 w-full bg-[#ded2b4] sm:h-2">
+                          <div
+                            className="h-full bg-[#3f7d7e]"
+                            style={{ width: `${progress.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end"
+                  className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#5c4b3f]/20 pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0"
                 >
-                  <div className="flex items-center gap-1 font-ticket text-xs font-bold text-[#bf574f]">
+                  <div className="flex items-center gap-1 font-ticket text-[11px] font-bold text-[#bf574f] sm:text-xs">
                     {item.communityRating > 0 ? (
                       <>
-                        <Star className="h-3.5 w-3.5 fill-[#bf574f] text-[#bf574f]" />
+                        <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f] sm:h-3.5 sm:w-3.5" />
                         <span>{item.communityRating.toFixed(1)}</span>
                       </>
                     ) : (
@@ -451,7 +456,7 @@ function WatchlistContent() {
                       <button
                         type="button"
                         onClick={() => setStatus(item.id, "watching")}
-                        className="inline-flex h-9 items-center gap-1 bg-[#3f7d7e] px-3 text-[10px] font-bold uppercase text-[#f6f0df]"
+                        className="inline-flex h-8 items-center gap-1 bg-[#3f7d7e] px-2.5 text-[10px] font-bold uppercase text-[#f6f0df] sm:h-9 sm:px-3"
                       >
                         <Play className="h-3 w-3" /> Start
                       </button>
@@ -461,7 +466,7 @@ function WatchlistContent() {
                       <button
                         type="button"
                         onClick={() => setStatus(item.id, "completed")}
-                        className="inline-flex h-9 items-center gap-1 bg-[#342821] px-3 text-[10px] font-bold uppercase text-[#f6f0df]"
+                        className="inline-flex h-8 items-center gap-1 bg-[#342821] px-2.5 text-[10px] font-bold uppercase text-[#f6f0df] sm:h-9 sm:px-3"
                       >
                         <CheckCircle2 className="h-3 w-3" /> Done
                       </button>
@@ -470,8 +475,8 @@ function WatchlistContent() {
                     <RetroSelect
                       value={item.status}
                       onChange={(v) => setStatus(item.id, v as WatchStatus)}
-                      size="md"
-                      className="w-[126px]"
+                      size="sm"
+                      className="w-[112px] sm:w-[126px] sm:[&_button]:!h-9 sm:[&_button]:!text-xs"
                       ariaLabel={`Status for ${item.title}`}
                       options={[
                         { value: "archive", label: "In Archive" },
@@ -493,9 +498,9 @@ function WatchlistContent() {
                       }}
                       title={`Remove from ${STATUS_META[activeTab].label}`}
                       aria-label={`Remove ${item.title} from ${STATUS_META[activeTab].label}`}
-                      className="inline-flex h-9 w-9 items-center justify-center border border-[#bf574f]/75 text-[#bf574f] transition-colors hover:bg-[#bf574f] hover:text-[#f6f0df]"
+                      className="inline-flex h-8 w-8 items-center justify-center border border-[#bf574f]/75 text-[#bf574f] transition-colors hover:bg-[#bf574f] hover:text-[#f6f0df] sm:h-9 sm:w-9"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                     </button>
                   </div>
                 </div>
