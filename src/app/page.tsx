@@ -122,6 +122,7 @@ export default function HomePage() {
   }, [items, curatedIds]);
 
   const [shuffledIds, setShuffledIds] = useState<string[]>([]);
+  const [reelDelaySec, setReelDelaySec] = useState<number>(0);
   const itemIdsKey = useMemo(
     () =>
       topFifty
@@ -131,16 +132,40 @@ export default function HomePage() {
     [topFifty]
   );
 
+  // Persist the filmstrip order for the session so returning to Home keeps the exact same reel
   useEffect(() => {
+    if (topFifty.length === 0) return;
+    const ORDER_KEY = "popculture_home_reel_order_v1";
+    const KEY_HASH = "popculture_home_reel_key_v1";
+    try {
+      const savedKey = window.sessionStorage.getItem(KEY_HASH);
+      const savedRaw = window.sessionStorage.getItem(ORDER_KEY);
+      if (savedKey === itemIdsKey && savedRaw) {
+        const parsed = JSON.parse(savedRaw);
+        if (Array.isArray(parsed) && parsed.length === topFifty.length) {
+          setShuffledIds(parsed);
+          return;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     const ids = topFifty.map((i) => i.id);
     for (let i = ids.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [ids[i], ids[j]] = [ids[j], ids[i]];
     }
     setShuffledIds(ids);
+    try {
+      window.sessionStorage.setItem(KEY_HASH, itemIdsKey);
+      window.sessionStorage.setItem(ORDER_KEY, JSON.stringify(ids));
+    } catch {
+      // ignore storage errors
+    }
   }, [itemIdsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Seamless infinite 35mm filmstrip loop of top 50 highest-rated titles (shuffled)
+  // Seamless infinite 35mm filmstrip loop of top 50 highest-rated titles (session-consistent order)
   const reelItems = useMemo(() => {
     const map = new Map(topFifty.map((it) => [it.id, it]));
     const ordered =
@@ -153,19 +178,65 @@ export default function HomePage() {
     return [...base, ...base];
   }, [topFifty, shuffledIds]);
 
+  const reelDurationSec = Math.max(40, Math.round((reelItems.length / 2) * 4.5));
+
+  // Resume the 35mm filmstrip at the exact frame offset where the user left
+  useEffect(() => {
+    const START_KEY = "popculture_home_reel_start_v1";
+    try {
+      let startMs = Number(window.sessionStorage.getItem(START_KEY));
+      if (!Number.isFinite(startMs) || startMs <= 0) {
+        startMs = Date.now();
+        window.sessionStorage.setItem(START_KEY, String(startMs));
+      }
+      const elapsedSec = ((Date.now() - startMs) / 1000) % reelDurationSec;
+      setReelDelaySec(-elapsedSec);
+    } catch {
+      setReelDelaySec(0);
+    }
+  }, [reelDurationSec]);
+
+  // Restore last active Continue Watching show when returning to Home
+  const restoredActiveRef = useRef(false);
+  useEffect(() => {
+    if (watchingNow.length === 0) return;
+    if (restoredActiveRef.current) return;
+    restoredActiveRef.current = true;
+    try {
+      const savedId = window.sessionStorage.getItem("popculture_home_active_id_v1");
+      if (!savedId) return;
+      const foundIdx = watchingNow.findIndex((it) => it.id === savedId);
+      if (foundIdx !== -1) setActiveWatchIdx(foundIdx);
+    } catch {
+      // ignore
+    }
+  }, [watchingNow]);
+
   const safeIdx =
     watchingNow.length > 0 ? activeWatchIdx % watchingNow.length : 0;
 
   const goPrev = () => {
     if (watchingNow.length <= 1) return;
+    const nextIdx = (activeWatchIdx - 1 + watchingNow.length) % watchingNow.length;
     setSwipeDir(-1);
-    setActiveWatchIdx((i) => (i - 1 + watchingNow.length) % watchingNow.length);
+    setActiveWatchIdx(nextIdx);
+    try {
+      window.sessionStorage.setItem("popculture_home_active_id_v1", watchingNow[nextIdx].id);
+    } catch {
+      // ignore
+    }
   };
 
   const goNext = () => {
     if (watchingNow.length <= 1) return;
+    const nextIdx = (activeWatchIdx + 1) % watchingNow.length;
     setSwipeDir(1);
-    setActiveWatchIdx((i) => (i + 1) % watchingNow.length);
+    setActiveWatchIdx(nextIdx);
+    try {
+      window.sessionStorage.setItem("popculture_home_active_id_v1", watchingNow[nextIdx].id);
+    } catch {
+      // ignore
+    }
   };
 
   useEffect(() => {
@@ -243,7 +314,8 @@ export default function HomePage() {
         <div
           className="filmstrip-track gap-2.5 py-2 sm:gap-3.5 sm:py-3"
           style={{
-            animationDuration: `${Math.max(40, Math.round((reelItems.length / 2) * 4.5))}s`,
+            animationDuration: `${reelDurationSec}s`,
+            animationDelay: `${reelDelaySec}s`,
           }}
         >
           {reelItems.map((item, idx) => {
