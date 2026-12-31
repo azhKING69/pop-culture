@@ -3,19 +3,23 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, RotateCcw, Search, Star, Trash2, X } from "lucide-react";
+import { Plus, RotateCcw, Search, Share2, Star, Trash2, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
+import type { DiaryEntry, MediaItem } from "@/types/media";
 import { formatMonthHeading } from "@/lib/format";
 import { resolvePosterUrl } from "@/lib/poster-url";
 import { consumeScroll, saveScroll } from "@/lib/nav-state";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { StarRating } from "@/components/StarRating";
 import { RetroSelect } from "@/components/RetroSelect";
+import { ShareTicketModal } from "@/components/ShareTicketModal";
 
 export default function DiaryPage() {
   const router = useRouter();
   const { items, diary, getById, addDiaryEntry, deleteDiaryEntry } = useArchive();
   const [composerOpen, setComposerOpen] = useState(false);
+  const [shareStoryOpen, setShareStoryOpen] = useState(false);
+  const [shareTarget, setShareTarget] = useState<{ entry: DiaryEntry; item: MediaItem } | null>(null);
 
   const [selectedMediaId, setSelectedMediaId] = useState("");
   const [titleQuery, setTitleQuery] = useState("");
@@ -114,17 +118,26 @@ export default function DiaryPage() {
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setSelectedMediaId("");
-            setTitleQuery("");
-            setComposerOpen(true);
-          }}
-          className="ribbon-btn ribbon-btn-red self-start"
-        >
-          <Plus className="h-3.5 w-3.5" /> Log Watch
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <button
+            type="button"
+            onClick={() => setShareStoryOpen(true)}
+            className="inline-flex h-10 items-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] px-3.5 text-xs font-bold text-[#342821] transition-colors hover:border-[#bf574f] hover:text-[#bf574f]"
+          >
+            <Share2 className="h-3.5 w-3.5" /> Share Card
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedMediaId("");
+              setTitleQuery("");
+              setComposerOpen(true);
+            }}
+            className="ribbon-btn ribbon-btn-red"
+          >
+            <Plus className="h-3.5 w-3.5" /> Log Watch
+          </button>
+        </div>
       </div>
 
       {grouped.length === 0 ? (
@@ -219,6 +232,15 @@ export default function DiaryPage() {
                             {entry.rating}
                           </span>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setShareTarget({ entry, item })}
+                          aria-label={`Share ticket for ${item.title}`}
+                          title="Share ticket PNG"
+                          className="p-1 text-[#7d6b5c] hover:text-[#3f7d7e]"
+                        >
+                          <Share2 className="h-4 w-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => deleteDiaryEntry(entry.id)}
@@ -453,6 +475,18 @@ export default function DiaryPage() {
           </form>
         </div>
       )}
+
+      <ShareTicketModal
+        open={shareStoryOpen}
+        onClose={() => setShareStoryOpen(false)}
+      />
+
+      <ShareTicketModal
+        open={Boolean(shareTarget)}
+        onClose={() => setShareTarget(null)}
+        entry={shareTarget?.entry || null}
+        item={shareTarget?.item || null}
+      />
     </div>
   );
 }
