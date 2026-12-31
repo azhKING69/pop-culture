@@ -93,7 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative z-10 flex min-h-screen flex-col bg-[#eae1c9] text-[#342821]">
       {/* Cream Retro Header with Split Nav & Huge Centered Wordmark (No Logo) */}
-      <header className="sticky top-0 z-40 bg-[#eae1c9]">
+      <header className="sticky top-0 z-40 bg-[#eae1c9] pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:pt-0">
         <div className="mx-auto max-w-[1280px] px-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-2 border-b border-dashed border-[#5c4b3f]/45 py-2.5 sm:gap-3 sm:py-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:py-5">
             {/* Left Nav */}
