@@ -208,6 +208,8 @@ export interface FavoriteArtist {
   slug: string;
   name: string;
   role?: string;
+  gender?: number; // TMDB: 1 = female, 2 = male, 3 = non-binary, 0 = unknown
+  knownForDepartment?: string; // TMDB: "Acting", "Directing", "Writing", etc.
   profileUrl?: string;
   tmdbId?: number;
   addedAt: string;

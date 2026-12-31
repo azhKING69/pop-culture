@@ -141,6 +141,7 @@ export async function GET(req: NextRequest) {
           birthday: p.birthday || null,
           deathday: p.deathday || null,
           placeOfBirth: p.place_of_birth || null,
+          gender: typeof p.gender === "number" ? p.gender : 0,
           knownForDepartment: p.known_for_department || null,
           profileUrl: p.profile_path ? `${TMDB_PROFILE}${p.profile_path}` : undefined,
         },

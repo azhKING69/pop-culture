@@ -27,6 +27,7 @@ interface PersonProfile {
   birthday: string | null;
   deathday: string | null;
   placeOfBirth: string | null;
+  gender?: number;
   knownForDepartment: string | null;
   profileUrl?: string;
 }
@@ -157,6 +158,8 @@ function PersonContent() {
             updateFavoriteArtist(personSlug, {
               name: data.person.name || displayName,
               tmdbId: data.person.tmdbId,
+              gender: typeof data.person.gender === "number" ? data.person.gender : undefined,
+              knownForDepartment: data.person.knownForDepartment || undefined,
               ...(data.person.profileUrl ? { profileUrl: data.person.profileUrl } : {}),
             });
           }
@@ -361,11 +364,14 @@ function PersonContent() {
     setSavedSearchHref(getSearchReturnUrl("/"));
   }, []);
 
+  const artistRoleParam = searchParams.get("artistRole");
   const backHref =
     fromParam === "title" && backSlug
       ? `/title/${backSlug}`
       : fromParam === "my-lists"
-      ? "/my-lists?list=artists"
+      ? artistRoleParam === "actors" || artistRoleParam === "actresses" || artistRoleParam === "directors"
+        ? `/my-lists?list=artists&role=${artistRoleParam}`
+        : "/my-lists?list=artists"
       : fromParam === "search"
       ? savedSearchHref
       : savedArchiveHref;
@@ -449,6 +455,8 @@ function PersonContent() {
                     slug: personSlug,
                     name: shownName,
                     role: roleLabel,
+                    gender: typeof profile?.gender === "number" ? profile.gender : undefined,
+                    knownForDepartment: profile?.knownForDepartment || undefined,
                     profileUrl: profile?.profileUrl,
                     tmdbId: profile?.tmdbId,
                   })

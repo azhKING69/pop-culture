@@ -7,11 +7,30 @@ import { ArrowLeft, Check, Edit3, Heart, Plus, Search, Trash2, Users, X } from "
 import { useArchive } from "@/context/ArchiveContext";
 import { FAVORITES_LIST_ID } from "@/lib/storage";
 import { resolvePosterUrl } from "@/lib/poster-url";
-import { consumeScroll, saveScroll } from "@/lib/nav-state";
+import { consumeScroll, replaceUrlQuietly, saveScroll } from "@/lib/nav-state";
+import type { FavoriteArtist } from "@/types/media";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { MediaCard } from "@/components/MediaCard";
 
 const ARTISTS_VIEW_ID = "__artists__";
+type ArtistFlag = "all" | "actors" | "actresses" | "directors";
+
+function getArtistBucket(artist: FavoriteArtist): Exclude<ArtistFlag, "all"> {
+  const dept = (artist.knownForDepartment || "").toLowerCase();
+  const role = (artist.role || "").toLowerCase();
+  if (dept === "directing") return "directors";
+  if (dept === "acting") return artist.gender === 1 ? "actresses" : "actors";
+  // Fallback before TMDB metadata finishes loading
+  if (role.includes("director") || role.includes("creator")) return "directors";
+  return artist.gender === 1 ? "actresses" : "actors";
+}
+
+function getArtistRoleLabel(artist: FavoriteArtist): string {
+  const bucket = getArtistBucket(artist);
+  if (bucket === "directors") return "Director";
+  if (bucket === "actresses") return "Actress";
+  return "Actor";
+}
 
 function MyListsContent() {
   const router = useRouter();
@@ -22,6 +41,7 @@ function MyListsContent() {
     favoriteArtists,
     peopleIndex,
     toggleFavoriteArtist,
+    updateFavoriteArtist,
     isFavoriteArtist,
     getById,
     createUserList,
@@ -31,14 +51,90 @@ function MyListsContent() {
   } = useArchive();
 
   const listParam = searchParams.get("list");
+  const roleParam = searchParams.get("role");
+  const initialArtistFlag: ArtistFlag =
+    roleParam === "actors" || roleParam === "actresses" || roleParam === "directors"
+      ? roleParam
+      : "all";
   const resolvedListParam =
     listParam === "artists" ? ARTISTS_VIEW_ID : listParam;
   const [selectedListId, setSelectedListId] = useState<string | null>(resolvedListParam);
+  const [artistFlag, setArtistFlag] = useState<ArtistFlag>(initialArtistFlag);
   const restoredScrollRef = useRef<string | null>(null);
+  const enrichedArtistsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     setSelectedListId(resolvedListParam);
   }, [resolvedListParam]);
+
+  // Keep selected Artists flag in URL so Back from a person page restores the exact flag
+  useEffect(() => {
+    if (selectedListId !== ARTISTS_VIEW_ID) return;
+    const url =
+      artistFlag === "all"
+        ? "/my-lists?list=artists"
+        : `/my-lists?list=artists&role=${artistFlag}`;
+    replaceUrlQuietly(url);
+  }, [selectedListId, artistFlag]);
+
+  // Auto-enrich any saved artists missing TMDB gender / department (CDN-cached, saved once to IndexedDB)
+  useEffect(() => {
+    if (selectedListId !== ARTISTS_VIEW_ID) return;
+    const missing = favoriteArtists.filter(
+      (a) =>
+        (typeof a.gender !== "number" || !a.knownForDepartment) &&
+        !enrichedArtistsRef.current.has(a.slug)
+    );
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    missing.forEach((a) => enrichedArtistsRef.current.add(a.slug));
+
+    Promise.allSettled(
+      missing.map(async (artist) => {
+        const res = await fetch(
+          `/api/tmdb/person?name=${encodeURIComponent(artist.name)}&credits=0`
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          found?: boolean;
+          person?: {
+            tmdbId?: number;
+            name?: string;
+            gender?: number;
+            knownForDepartment?: string | null;
+            profileUrl?: string;
+          };
+        };
+        if (cancelled || !data.found || !data.person) return;
+        updateFavoriteArtist(artist.slug, {
+          ...(data.person.tmdbId ? { tmdbId: data.person.tmdbId } : {}),
+          ...(typeof data.person.gender === "number" ? { gender: data.person.gender } : {}),
+          ...(data.person.knownForDepartment
+            ? { knownForDepartment: data.person.knownForDepartment }
+            : {}),
+          ...(data.person.profileUrl ? { profileUrl: data.person.profileUrl } : {}),
+        });
+      })
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedListId, favoriteArtists, updateFavoriteArtist]);
+
+  const artistCounts = useMemo(() => {
+    const counts = { all: favoriteArtists.length, actors: 0, actresses: 0, directors: 0 };
+    for (const a of favoriteArtists) {
+      counts[getArtistBucket(a)] += 1;
+    }
+    return counts;
+  }, [favoriteArtists]);
+
+  const filteredFavoriteArtists = useMemo(() => {
+    if (artistFlag === "all") return favoriteArtists;
+    return favoriteArtists.filter((a) => getArtistBucket(a) === artistFlag);
+  }, [favoriteArtists, artistFlag]);
 
   const scrollKey =
     selectedListId === ARTISTS_VIEW_ID
@@ -207,6 +303,32 @@ function MyListsContent() {
           </h1>
         </div>
 
+        {/* 3 Role Flags: Actors · Actresses · Directors (+ All) */}
+        <div className="flex flex-wrap gap-2">
+          {([
+            ["all", "All", artistCounts.all],
+            ["actors", "Actors", artistCounts.actors],
+            ["actresses", "Actresses", artistCounts.actresses],
+            ["directors", "Directors", artistCounts.directors],
+          ] as const).map(([key, label, count]) => {
+            const active = artistFlag === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setArtistFlag(key)}
+                className={`ribbon-pill ${
+                  active
+                    ? "bg-[#342821] text-[#f6f0df]"
+                    : "bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
+                }`}
+              >
+                {label} ({count})
+              </button>
+            );
+          })}
+        </div>
+
         {pickerOpen && (
           <div className="retro-card space-y-4 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -330,9 +452,22 @@ function MyListsContent() {
               <Plus className="h-3.5 w-3.5" /> Add Artists
             </button>
           </div>
+        ) : filteredFavoriteArtists.length === 0 ? (
+          <div className="retro-card px-6 py-14 text-center">
+            <p className="font-display text-2xl font-bold text-[#342821]">
+              No {artistFlag} yet
+            </p>
+            <button
+              type="button"
+              onClick={() => setArtistFlag("all")}
+              className="ribbon-btn ribbon-btn-teal mt-4"
+            >
+              Show All Artists
+            </button>
+          </div>
         ) : (
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {favoriteArtists.map((artist) => {
+            {filteredFavoriteArtists.map((artist) => {
               const initials = artist.name
                 .split(/\s+/)
                 .filter(Boolean)
@@ -342,7 +477,7 @@ function MyListsContent() {
               return (
                 <div key={artist.slug} className="group relative flex flex-col">
                   <Link
-                    href={`/person/${artist.slug}?name=${encodeURIComponent(artist.name)}&from=my-lists`}
+                    href={`/person/${artist.slug}?name=${encodeURIComponent(artist.name)}&from=my-lists${artistFlag !== "all" ? `&artistRole=${artistFlag}` : ""}`}
                     onClick={() => saveScroll(scrollKey)}
                     className="block"
                   >
@@ -378,7 +513,7 @@ function MyListsContent() {
                     </button>
                   )}
                   <Link
-                    href={`/person/${artist.slug}?name=${encodeURIComponent(artist.name)}&from=my-lists`}
+                    href={`/person/${artist.slug}?name=${encodeURIComponent(artist.name)}&from=my-lists${artistFlag !== "all" ? `&artistRole=${artistFlag}` : ""}`}
                     onClick={() => saveScroll(scrollKey)}
                     className="mt-2.5 space-y-0.5"
                   >
@@ -386,7 +521,7 @@ function MyListsContent() {
                       {artist.name}
                     </p>
                     <p className="truncate text-xs text-[#5c4b3f]">
-                      {artist.role || "Artist"}
+                      {getArtistRoleLabel(artist)}
                     </p>
                   </Link>
                 </div>
