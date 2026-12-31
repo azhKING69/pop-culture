@@ -8,6 +8,7 @@ import {
   Check,
   Copy,
   Download,
+  Edit3,
   Loader2,
   Search,
   Sparkles,
@@ -60,6 +61,7 @@ export function ShareTicketModal({
   const [swapQuery, setSwapQuery] = useState("");
   const [rendering, setRendering] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [mobileEditOpen, setMobileEditOpen] = useState(false);
 
   // Load saved preferences on open
   useEffect(() => {
@@ -67,6 +69,7 @@ export function ShareTicketModal({
     setCopied(false);
     setEditingSlot(null);
     setSwapQuery("");
+    setMobileEditOpen(false);
     try {
       const savedHandle = window.localStorage.getItem(HANDLE_STORAGE_KEY);
       if (savedHandle !== null) setHandle(savedHandle);
@@ -103,6 +106,8 @@ export function ShareTicketModal({
         if (editingSlot !== null) {
           setEditingSlot(null);
           setSwapQuery("");
+        } else if (mobileEditOpen) {
+          setMobileEditOpen(false);
         } else {
           onClose();
         }
@@ -110,7 +115,7 @@ export function ShareTicketModal({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, onClose, editingSlot]);
+  }, [open, onClose, editingSlot, mobileEditOpen]);
 
   const saveHandle = (val: string) => {
     setHandle(val);
@@ -418,12 +423,14 @@ export function ShareTicketModal({
           </button>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 sm:grid-cols-[1fr_280px] sm:gap-6 sm:p-6">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pt-3 sm:grid sm:grid-cols-[1fr_280px] sm:gap-6 sm:p-6">
           {/* Live PNG Canvas Preview */}
-          <div className="relative flex items-center justify-center bg-[#dfd4b7] p-2 sm:p-4">
+          <div className="relative flex shrink-0 items-center justify-center bg-[#dfd4b7] p-2 sm:p-4">
             <canvas
               ref={canvasRef}
-              className={`max-h-[34vh] w-auto max-w-full shadow-[0_14px_28px_-12px_rgba(36,27,22,0.45)] sm:max-h-[66vh] sm:shadow-[0_18px_36px_-14px_rgba(36,27,22,0.45)] ${
+              className={`${
+                mobileEditOpen ? "max-h-[34vh]" : "max-h-[62vh]"
+              } w-auto max-w-full shadow-[0_14px_28px_-12px_rgba(36,27,22,0.45)] sm:max-h-[66vh] sm:shadow-[0_18px_36px_-14px_rgba(36,27,22,0.45)] ${
                 isSingle ? "aspect-[4/5]" : "aspect-[9/16]"
               }`}
             />
@@ -435,8 +442,8 @@ export function ShareTicketModal({
           </div>
 
           {/* Controls */}
-          <div className="flex min-h-0 flex-col justify-between space-y-3 sm:space-y-4">
-            <div className="space-y-3 sm:space-y-4">
+          <div className="flex min-h-0 shrink-0 flex-col justify-between gap-3 sm:gap-0 sm:space-y-4">
+            <div className={`${mobileEditOpen ? "block" : "hidden"} space-y-3 sm:block sm:space-y-4`}>
               {!isSingle && (
                 <>
                   {/* Source Tabs: Diary · Favorites · Custom */}
@@ -694,18 +701,18 @@ export function ShareTicketModal({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 border-t border-dashed border-[#5c4b3f]/35 pt-3 sm:block sm:space-y-2 sm:pt-4">
+            <div className="flex items-center gap-2 border-t border-dashed border-[#5c4b3f]/35 pt-3 pb-4 sm:block sm:space-y-2 sm:pt-4 sm:pb-0">
               <button
                 type="button"
                 onClick={handleDownload}
-                className="ribbon-btn ribbon-btn-red w-full justify-center"
+                className="ribbon-btn ribbon-btn-red flex-1 justify-center sm:w-full"
               >
                 <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Download
               </button>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="flex h-9 w-full items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#3f7d7e] hover:text-[#3f7d7e] sm:h-10"
+                className="flex h-9 flex-1 items-center justify-center gap-1.5 border border-[#5c4b3f]/35 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#3f7d7e] hover:text-[#3f7d7e] sm:h-10 sm:w-full"
               >
                 {copied ? (
                   <>
@@ -713,9 +720,23 @@ export function ShareTicketModal({
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5" /> Copy Image
+                    <Copy className="h-3.5 w-3.5" /> Copy
+                    <span className="hidden sm:inline"> Image</span>
                   </>
                 )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileEditOpen((v) => !v)}
+                aria-label={mobileEditOpen ? "Hide edit options" : "Edit card"}
+                aria-expanded={mobileEditOpen}
+                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center border transition-colors sm:hidden ${
+                  mobileEditOpen
+                    ? "border-[#342821] bg-[#342821] text-[#eae1c9]"
+                    : "border-[#5c4b3f]/35 bg-[#f6f0df] text-[#342821] hover:border-[#bf574f] hover:text-[#bf574f]"
+                }`}
+              >
+                <Edit3 className="h-4 w-4" />
               </button>
             </div>
           </div>
