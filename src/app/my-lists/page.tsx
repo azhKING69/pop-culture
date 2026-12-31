@@ -293,18 +293,18 @@ function MyListsContent() {
           </div>
         </div>
 
-        <div className="retro-card border-l-4 border-l-[#342821] p-6">
-          <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
+        <div className="retro-card border-l-4 border-l-[#342821] p-4 sm:p-6">
+          <p className="font-ticket text-[10px] font-bold uppercase tracking-[0.12em] text-[#3f7d7e] sm:text-xs">
             {favoriteArtists.length} {favoriteArtists.length === 1 ? "artist" : "artists"}
           </p>
-          <h1 className="mt-1 flex items-center gap-3 font-display text-4xl font-extrabold text-[#bf574f]">
-            <Users className="h-8 w-8 text-[#342821]" />
+          <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-extrabold text-[#bf574f] sm:gap-3 sm:text-4xl">
+            <Users className="h-6 w-6 text-[#342821] sm:h-8 sm:w-8" />
             <span>Artists</span>
           </h1>
         </div>
 
         {/* 3 Role Flags: Actors · Actresses · Directors (+ All) */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto sm:flex-wrap sm:gap-2">
           {([
             ["all", "All", artistCounts.all],
             ["actors", "Actors", artistCounts.actors],
@@ -317,7 +317,7 @@ function MyListsContent() {
                 key={key}
                 type="button"
                 onClick={() => setArtistFlag(key)}
-                className={`ribbon-pill ${
+                className={`ribbon-pill shrink-0 whitespace-nowrap max-sm:!h-7 max-sm:!pl-2 max-sm:!pr-3.5 max-sm:!text-[10px] max-sm:!tracking-[0.01em] ${
                   active
                     ? "bg-[#342821] text-[#f6f0df]"
                     : "bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
