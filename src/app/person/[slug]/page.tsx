@@ -546,8 +546,8 @@ function PersonContent() {
       </section>
 
       {/* Controls Bar */}
-      <div className="retro-card flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="retro-card flex flex-col gap-2.5 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:p-4">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {([
             ["all", "All"],
             ["directed", "Directed"],
@@ -578,7 +578,7 @@ function PersonContent() {
               key={val}
               type="button"
               onClick={() => setTypeFilter(val)}
-              className={`ribbon-pill ${
+              className={`ribbon-pill hidden sm:inline-flex ${
                 typeFilter === val
                   ? "bg-[#bf574f] text-[#f6f0df]"
                   : "bg-[#eae1c9] text-[#5c4b3f] hover:bg-[#dcd0b2]"
@@ -589,11 +589,11 @@ function PersonContent() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-nowrap items-center justify-between gap-2 sm:flex-wrap sm:justify-end sm:gap-3">
           <RetroSelect
             value={sortBy}
             onChange={(v) => setSortBy(v as "year" | "rating" | "title")}
-            className="w-[172px]"
+            className="min-w-0 flex-1 sm:w-[172px] sm:flex-none"
             ariaLabel="Sort filmography"
             options={[
               { value: "year", label: "Sort: Release Year" },
@@ -607,19 +607,19 @@ function PersonContent() {
             role="switch"
             aria-checked={useFullTmdb}
             onClick={() => setUseFullTmdb((v) => !v)}
-            className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.06em] text-[#5c4b3f]"
+            className="flex shrink-0 items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.04em] text-[#5c4b3f] sm:gap-2 sm:text-[11px] sm:tracking-[0.06em]"
           >
             <span className={!useFullTmdb ? "text-[#342821]" : "opacity-55"}>
               Archive
             </span>
             <span
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors sm:h-6 sm:w-11 ${
                 useFullTmdb ? "bg-[#3f7d7e]" : "bg-[#342821]"
               }`}
             >
               <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-[#f6f0df] transition-transform ${
-                  useFullTmdb ? "translate-x-6" : "translate-x-1"
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#f6f0df] transition-transform sm:h-4 sm:w-4 ${
+                  useFullTmdb ? "translate-x-[18px] sm:translate-x-6" : "translate-x-0.5 sm:translate-x-1"
                 }`}
               />
             </span>
@@ -628,7 +628,8 @@ function PersonContent() {
                 useFullTmdb ? "text-[#3f7d7e]" : "opacity-55"
               }`}
             >
-              <Sparkles className="h-3 w-3" /> Full TMDB
+              <Sparkles className="h-3 w-3" />
+              <span className="hidden sm:inline">Full </span>TMDB
             </span>
           </button>
         </div>
