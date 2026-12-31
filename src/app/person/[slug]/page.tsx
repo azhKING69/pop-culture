@@ -578,7 +578,7 @@ function PersonContent() {
               key={val}
               type="button"
               onClick={() => setTypeFilter(val)}
-              className={`ribbon-pill hidden sm:inline-flex ${
+              className={`ribbon-pill max-sm:!hidden sm:inline-flex ${
                 typeFilter === val
                   ? "bg-[#bf574f] text-[#f6f0df]"
                   : "bg-[#eae1c9] text-[#5c4b3f] hover:bg-[#dcd0b2]"

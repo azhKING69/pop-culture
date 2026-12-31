@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, CheckCircle2, Dices, Loader2, Play, Plus, Search, Sparkles, Star, Trash2, X } from "lucide-react";
+import { Bookmark, Check, CheckCircle2, Dices, Film, Loader2, Play, Plus, Search, Sparkles, Star, Trash2, Tv, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { STATUS_META, type MediaType, type WatchStatus } from "@/types/media";
 import { formatRuntime, getSeriesProgress } from "@/lib/format";
@@ -260,29 +260,40 @@ function WatchlistContent() {
       </div>
 
       {/* Ribbon Tabs */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-        <div className="flex flex-nowrap gap-1.5 overflow-x-auto sm:flex-wrap sm:gap-2">
+      <div className="flex flex-row items-center justify-between gap-2 sm:flex-wrap sm:gap-3">
+        <div className="flex flex-nowrap items-center gap-1.5 sm:flex-wrap sm:gap-2">
           {TABS.map((status) => {
             const active = activeTab === status;
+            const mobileHidden = status === "on_hold" || status === "dropped";
+            const MobileIcon =
+              status === "watchlist"
+                ? Bookmark
+                : status === "watching"
+                ? Play
+                : Check;
             return (
               <button
                 key={status}
                 type="button"
+                aria-label={`${STATUS_META[status].label} (${counts[status]})`}
+                title={`${STATUS_META[status].label} (${counts[status]})`}
                 onClick={() => {
                   setActiveTab(status);
                   router.replace(`/watchlist?tab=${status}`, { scroll: false });
                 }}
-                className={`ribbon-pill shrink-0 whitespace-nowrap max-sm:!h-7 max-sm:!pl-2.5 max-sm:!pr-4 max-sm:!text-[10.5px] ${
-                  status === "on_hold" || status === "dropped"
-                    ? "hidden sm:inline-flex"
-                    : ""
+                className={`ribbon-pill shrink-0 whitespace-nowrap max-sm:!h-7 max-sm:!gap-1 max-sm:!pl-2 max-sm:!pr-3.5 max-sm:!text-[10.5px] ${
+                  mobileHidden ? "max-sm:!hidden" : ""
                 } ${
                   active
                     ? "bg-[#342821] text-[#f6f0df]"
                     : "bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
                 }`}
               >
-                {STATUS_META[status].label} ({counts[status]})
+                <MobileIcon className="h-3 w-3 shrink-0 sm:hidden" />
+                <span className="font-ticket tabular-nums sm:hidden">{counts[status]}</span>
+                <span className="hidden sm:inline">
+                  {STATUS_META[status].label} ({counts[status]})
+                </span>
               </button>
             );
           })}
@@ -310,11 +321,11 @@ function WatchlistContent() {
           ))}
         </div>
 
-        {/* Mobile: sleek 3-position slider (Series · All · Movies, default All) */}
+        {/* Mobile: compact 3-position slider (Series · All · Movies, default All) */}
         <div
           role="group"
           aria-label="Filter type"
-          className="relative grid h-8 w-full max-w-[260px] grid-cols-3 items-center rounded-full border border-[#5c4b3f]/30 bg-[#f6f0df] p-0.5 sm:hidden"
+          className="relative grid h-7 w-[114px] shrink-0 grid-cols-3 items-center rounded-full border border-[#5c4b3f]/30 bg-[#f6f0df] p-0.5 sm:hidden"
         >
           <span
             aria-hidden="true"
@@ -336,12 +347,20 @@ function WatchlistContent() {
               <button
                 key={val}
                 type="button"
+                aria-label={label}
+                title={label}
                 onClick={() => setTypeFilter(val)}
-                className={`relative z-10 h-full rounded-full font-ticket text-[10px] font-bold transition-colors ${
+                className={`relative z-10 flex h-full items-center justify-center rounded-full font-ticket text-[9.5px] font-bold transition-colors ${
                   active ? "text-[#f6f0df]" : "text-[#5c4b3f]"
                 }`}
               >
-                {label}
+                {val === "series" ? (
+                  <Tv className="h-3 w-3" />
+                ) : val === "movie" ? (
+                  <Film className="h-3 w-3" />
+                ) : (
+                  "All"
+                )}
               </button>
             );
           })}
