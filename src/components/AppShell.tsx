@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -9,10 +9,9 @@ import {
   Film,
   FolderHeart,
   Layers,
-  Menu,
   Search,
   Settings,
-  X,
+  Sparkles,
 } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -43,7 +42,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { commandOpen, addModalOpen, setCommandOpen, toasts } = useArchive();
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   const isHome = pathname === "/";
 
@@ -51,10 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (commandOpen || addModalOpen || mobileOpen) {
-        if (mobileOpen) setMobileOpen(false);
-        return;
-      }
+      if (commandOpen || addModalOpen) return;
       // Don't navigate away if a custom RetroSelect listbox is open
       if (document.querySelector('[role="listbox"]')) return;
       // Don't yank away while editing a form field
@@ -79,7 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [commandOpen, addModalOpen, mobileOpen, pathname, router]);
+  }, [commandOpen, addModalOpen, pathname, router]);
 
   const renderBrandWordmark = (sizeClass: string) => (
     <span
@@ -168,8 +163,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Search className="h-4 w-4" />
                 </button>
                 <Link
+                  href="/editors"
+                  className={`flex h-8 w-8 items-center justify-center rounded-sm transition-colors lg:hidden ${
+                    pathname.startsWith("/editors")
+                      ? "bg-[#3f7d7e] text-[#f6f0df]"
+                      : "text-[#342821] hover:bg-[#ded2b4] hover:text-[#bf574f]"
+                  }`}
+                  aria-label="Editor's"
+                  title="Editor's"
+                >
+                  <Sparkles className="h-4 w-4" />
+                </Link>
+                <Link
                   href="/settings"
-                  className={`hidden h-8 w-8 items-center justify-center rounded-sm transition-colors sm:flex ${
+                  className={`flex h-8 w-8 items-center justify-center rounded-sm transition-colors ${
                     pathname.startsWith("/settings")
                       ? "bg-[#3f7d7e] text-[#f6f0df]"
                       : "text-[#342821] hover:bg-[#ded2b4] hover:text-[#bf574f]"
@@ -179,46 +186,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   <Settings className="h-4 w-4" />
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => setMobileOpen((p) => !p)}
-                  className="flex h-8 w-8 items-center justify-center text-[#342821] lg:hidden"
-                  aria-label="Toggle menu"
-                >
-                  {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-                </button>
               </div>
             </div>
           </div>
         </div>
-
-        {/* Mobile Nav Drawer */}
-        {mobileOpen && (
-          <div className="border-b border-dashed border-[#5c4b3f]/45 bg-[#eae1c9] px-4 py-3 lg:hidden">
-            <nav className="grid grid-cols-2 gap-1.5">
-              {[...LEFT_NAV, ...RIGHT_NAV, { href: "/settings", label: "Settings" }].map(
-                ({ href, label }) => {
-                  const active =
-                    href === "/" ? pathname === "/" : pathname.startsWith(href);
-                  return (
-                    <Link
-                      key={href}
-                      href={href}
-                      onClick={() => setMobileOpen(false)}
-                      className={`px-3 py-2 font-display text-sm font-bold ${
-                        active
-                          ? "bg-[#bf574f] text-[#f6f0df]"
-                          : "text-[#342821] hover:bg-[#ded2b4]"
-                      }`}
-                    >
-                      {label}
-                    </Link>
-                  );
-                }
-              )}
-            </nav>
-          </div>
-        )}
       </header>
 
       {/* Main content: homepage uses full-bleed color bands, inner pages sit on warm cream paper */}
