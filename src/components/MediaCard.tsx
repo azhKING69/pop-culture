@@ -58,14 +58,12 @@ export function MediaCard({
           </button>
         )}
 
-        {/* Rating badge */}
-        {(item.userRating !== null || settings.showCommunityRatings) && (
+        {/* Rating badge (always TMDB/reference rating; personal rating lives on details page) */}
+        {settings.showCommunityRatings && item.communityRating > 0 && (
           <div className="pointer-events-none absolute bottom-3 right-3 z-10 flex items-center gap-1 bg-[#f6f0df] px-1.5 py-0.5 shadow-sm">
             <Star className="h-2.5 w-2.5 fill-[#bf574f] text-[#bf574f]" />
             <span className="font-ticket text-[10px] font-bold text-[#342821]">
-              {item.userRating !== null
-                ? item.userRating.toFixed(item.userRating % 1 === 0 ? 0 : 1)
-                : item.communityRating.toFixed(1)}
+              {item.communityRating.toFixed(1)}
             </span>
           </div>
         )}

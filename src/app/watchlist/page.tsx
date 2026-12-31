@@ -135,7 +135,7 @@ function WatchlistContent() {
       )
       .sort((a, b) => {
         if (a.type !== b.type) return a.type === "series" ? -1 : 1;
-        return (b.userRating ?? b.communityRating) - (a.userRating ?? a.communityRating);
+        return b.communityRating - a.communityRating;
       });
   }, [items, activeTab, typeFilter]);
 
@@ -377,11 +377,7 @@ function WatchlistContent() {
                 >
                   <div className="flex items-center gap-1 font-ticket text-xs font-bold text-[#bf574f]">
                     <Star className="h-3.5 w-3.5 fill-[#bf574f] text-[#bf574f]" />
-                    <span>
-                      {item.userRating !== null
-                        ? `${item.userRating}/10`
-                        : `${item.communityRating.toFixed(1)} ref`}
-                    </span>
+                    <span>{item.communityRating.toFixed(1)}</span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">

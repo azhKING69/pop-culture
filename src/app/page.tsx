@@ -42,11 +42,7 @@ export default function HomePage() {
   const topFifty = useMemo(
     () =>
       [...items]
-        .sort(
-          (a, b) =>
-            (b.userRating ?? b.communityRating) -
-            (a.userRating ?? a.communityRating)
-        )
+        .sort((a, b) => b.communityRating - a.communityRating)
         .slice(0, 50),
     [items]
   );
@@ -219,7 +215,7 @@ export default function HomePage() {
                   </span>
                   <span className="inline-flex items-center gap-1 bg-[#eae1c9] px-2.5 py-1 font-ticket text-[11px] font-bold text-[#342821]">
                     <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
-                    {(activeShow.userRating ?? activeShow.communityRating).toFixed(1)}
+                    {activeShow.communityRating.toFixed(1)}
                   </span>
                   {watchingNow.length > 1 && (
                     <span className="font-ticket text-[11px] font-semibold text-[#f6f0df]/85">

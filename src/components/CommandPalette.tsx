@@ -142,7 +142,7 @@ export function CommandPalette() {
                   </div>
                   <div className="flex shrink-0 items-center gap-1 font-ticket text-xs font-bold text-[#bf574f]">
                     <Star className="h-3 w-3 fill-[#bf574f] text-[#bf574f]" />
-                    {it.userRating ?? it.communityRating}
+                    {it.communityRating.toFixed(1)}
                   </div>
                 </button>
               ))}

@@ -181,7 +181,7 @@ function DiscoverContent() {
       .sort((a, b) => {
         switch (sortBy) {
           case "rating":
-            return (b.userRating ?? b.communityRating) - (a.userRating ?? a.communityRating);
+            return b.communityRating - a.communityRating;
           case "year":
             return b.year - a.year;
           case "title":
@@ -439,9 +439,7 @@ function DiscoverContent() {
             <tbody className="divide-y divide-dashed divide-[#5c4b3f]/25 text-sm">
               {filtered.map((item) => {
                 const shownRating =
-                  item.userRating !== null
-                    ? item.userRating.toFixed(item.userRating % 1 === 0 ? 0 : 1)
-                    : settings.showCommunityRatings && item.communityRating > 0
+                  settings.showCommunityRatings && item.communityRating > 0
                     ? item.communityRating.toFixed(1)
                     : null;
                 return (
