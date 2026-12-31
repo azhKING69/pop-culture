@@ -407,7 +407,7 @@ function PersonContent() {
 
       {/* Header Card */}
       <section className="retro-card grid grid-cols-1 gap-4 p-4 sm:gap-6 sm:p-7 md:grid-cols-[190px_1fr]">
-        <div className="mx-auto w-[132px] shrink-0 sm:w-[170px] md:mx-0 md:w-full">
+        <div className="mx-auto w-[216px] shrink-0 sm:w-[190px] md:mx-0 md:w-full">
           <div className="bg-[#f6f0df] p-[7px] shadow-[0_10px_24px_-12px_rgba(42,30,22,0.42)]">
             <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#342821]">
               {profile?.profileUrl ? (
