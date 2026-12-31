@@ -288,13 +288,14 @@ function WatchlistContent() {
           })}
         </div>
 
-        <div className="flex flex-nowrap gap-1.5 overflow-x-auto sm:gap-2">
+        {/* Desktop: 3 ribbon pills (unchanged) */}
+        <div className="hidden gap-2 sm:flex">
           {(["all", "movie", "series"] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setTypeFilter(t)}
-              className={`ribbon-pill shrink-0 whitespace-nowrap max-sm:!h-7 max-sm:!pl-2.5 max-sm:!pr-4 max-sm:!text-[10.5px] ${
+              className={`ribbon-pill shrink-0 whitespace-nowrap ${
                 typeFilter === t
                   ? "bg-[#342821] text-[#f6f0df]"
                   : "bg-[#62a5a6] text-[#f6f0df] hover:bg-[#3f7d7e]"
@@ -307,6 +308,43 @@ function WatchlistContent() {
                 : `Series (${typeCountsInTab.series})`}
             </button>
           ))}
+        </div>
+
+        {/* Mobile: sleek 3-position slider (Series · All · Movies, default All) */}
+        <div
+          role="group"
+          aria-label="Filter type"
+          className="relative grid h-8 w-full max-w-[260px] grid-cols-3 items-center rounded-full border border-[#5c4b3f]/30 bg-[#f6f0df] p-0.5 sm:hidden"
+        >
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-0.5 top-0.5 w-[calc((100%-4px)/3)] rounded-full bg-[#342821] transition-transform duration-200 ${
+              typeFilter === "series"
+                ? "translate-x-0"
+                : typeFilter === "all"
+                ? "translate-x-full"
+                : "translate-x-[200%]"
+            }`}
+          />
+          {([
+            ["series", `Series (${typeCountsInTab.series})`],
+            ["all", `All (${typeCountsInTab.movie + typeCountsInTab.series})`],
+            ["movie", `Movies (${typeCountsInTab.movie})`],
+          ] as const).map(([val, label]) => {
+            const active = typeFilter === val;
+            return (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setTypeFilter(val)}
+                className={`relative z-10 h-full rounded-full font-ticket text-[10px] font-bold transition-colors ${
+                  active ? "text-[#f6f0df]" : "text-[#5c4b3f]"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
