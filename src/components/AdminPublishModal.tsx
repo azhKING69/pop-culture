@@ -313,6 +313,21 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
     }
   };
 
+  const localProfileHash = useMemo(() => {
+    if (!open || !verifiedPassword) return null;
+    const snap = buildEditorProfileSnapshot({
+      items,
+      userLists,
+      diary,
+      favoriteArtists,
+      settings,
+      shareHandle: readShareHandle(),
+      catalogVersion,
+      version: 0,
+    });
+    return hashEditorProfile(snap);
+  }, [open, verifiedPassword, items, userLists, diary, favoriteArtists, settings, catalogVersion]);
+
   if (!open) return null;
 
   const cloudExists = Boolean(profileMeta?.exists);
@@ -618,21 +633,6 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
       e.target.value = "";
     }
   };
-
-  const localProfileHash = useMemo(() => {
-    if (!open || !verifiedPassword) return null;
-    const snap = buildEditorProfileSnapshot({
-      items,
-      userLists,
-      diary,
-      favoriteArtists,
-      settings,
-      shareHandle: readShareHandle(),
-      catalogVersion,
-      version: 0,
-    });
-    return hashEditorProfile(snap);
-  }, [open, verifiedPassword, items, userLists, diary, favoriteArtists, settings, catalogVersion]);
 
   const profileDirty =
     !cloudExists ||
