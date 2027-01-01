@@ -6,7 +6,7 @@ import {
   sanitizeCatalogItem,
   sanitizeListArray,
 } from "@/lib/catalog-sanitize";
-import { summarizeEditorProfile } from "@/lib/editor-profile";
+import { hashEditorProfile, summarizeEditorProfile } from "@/lib/editor-profile";
 import { CATALOG_VERSION } from "@/lib/seed-data";
 import type { CustomList, EditorProfileSnapshot, MediaItem } from "@/types/media";
 
@@ -64,6 +64,7 @@ export async function POST(req: NextRequest) {
         ok: true,
         firestoreConfigured: true,
         profileMeta: summarizeEditorProfile(profileData),
+        profileHash: hashEditorProfile(profileData),
       });
     }
 
@@ -96,6 +97,7 @@ export async function POST(req: NextRequest) {
         exists: true,
         profile,
         profileMeta: summarizeEditorProfile(profile),
+        profileHash: hashEditorProfile(profile),
       });
     }
 
@@ -165,6 +167,7 @@ export async function POST(req: NextRequest) {
         ok: true,
         profileVersion: nextProfileVersion,
         profileMeta: summarizeEditorProfile(savedProfile),
+        profileHash: hashEditorProfile(savedProfile),
         ...(savedEditorLists ? { editorLists: savedEditorLists } : {}),
         writtenDocs,
         updatedAt: now,
@@ -342,6 +345,7 @@ export async function POST(req: NextRequest) {
     writtenDocs += 1;
 
     let savedProfileMeta = summarizeEditorProfile(existingProfile);
+    let savedProfileHash = hashEditorProfile(existingProfile);
     if (incomingProfile) {
       const nextProfileVersion = currentProfileVersion + 1;
       const savedProfile: EditorProfileSnapshot = {
@@ -352,6 +356,7 @@ export async function POST(req: NextRequest) {
       };
       batch.set(col.doc("editor_profile"), savedProfile);
       savedProfileMeta = summarizeEditorProfile(savedProfile);
+      savedProfileHash = hashEditorProfile(savedProfile);
       writtenDocs += 1;
     }
 
@@ -365,6 +370,7 @@ export async function POST(req: NextRequest) {
       editorListCount: finalEditorCount,
       ...(savedEditorLists ? { editorLists: savedEditorLists } : {}),
       profileMeta: savedProfileMeta,
+      profileHash: savedProfileHash,
       upsertedCount: sanitizedUpserts.length,
       removedCount: removedIds.size,
       writtenDocs,

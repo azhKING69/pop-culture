@@ -149,6 +149,104 @@ export function buildEditorProfileSnapshot(params: {
   });
 }
 
+function canonicalizeValue(val: unknown): unknown {
+  if (Array.isArray(val)) return val.map(canonicalizeValue);
+  if (val && typeof val === "object") {
+    const sorted: Record<string, unknown> = {};
+    for (const k of Object.keys(val as Record<string, unknown>).sort()) {
+      const v = (val as Record<string, unknown>)[k];
+      if (v !== undefined) sorted[k] = canonicalizeValue(v);
+    }
+    return sorted;
+  }
+  return val;
+}
+
+function hash64Hex(str: string): string {
+  // Pure-JS deterministic 64-bit hash (cyrb53 pair) so client & server match identically.
+  let h1 = 0xdeadbeef ^ str.length;
+  let h2 = 0x41c6ce57 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${(h2 >>> 0).toString(16).padStart(8, "0")}${(h1 >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+/**
+ * Computes a tiny deterministic hash of the Editor's personal profile content,
+ * ignoring volatile version/timestamp fields and preserving custom list order.
+ */
+export function hashEditorProfile(
+  profile: EditorProfileSnapshot | null | undefined
+): string | null {
+  if (!profile) return null;
+
+  const lists = (Array.isArray(profile.userLists) ? profile.userLists : []).map((l) => {
+    const isFav = l.id === FAVORITES_LIST_ID || Boolean(l.locked);
+    const ids = Array.isArray(l.itemIds) ? [...l.itemIds] : [];
+    if (isFav) ids.sort();
+    return {
+      id: l.id,
+      slug: l.slug || "",
+      name: l.name || "",
+      subtitle: l.subtitle || "",
+      description: l.description || "",
+      locked: Boolean(l.locked),
+      itemIds: ids,
+    };
+  });
+
+  const itemStates = (Array.isArray(profile.itemStates) ? profile.itemStates : [])
+    .map((s) => ({
+      id: s.id,
+      status: s.status || "archive",
+      favorite: Boolean(s.favorite),
+      userRating: typeof s.userRating === "number" && s.userRating > 0 ? s.userRating : null,
+      rewatchCount: s.rewatchCount || 0,
+      watchedDate: s.watchedDate || null,
+      personalNotes: s.personalNotes?.trim() || "",
+      review: s.review?.trim() || "",
+      tags: Array.isArray(s.tags) ? [...s.tags].sort() : [],
+      watchedEpisodes: Array.isArray(s.watchedEpisodes) ? [...s.watchedEpisodes].sort() : [],
+    }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const diary = (Array.isArray(profile.diary) ? profile.diary : [])
+    .map((d) => canonicalizeValue(d))
+    .sort((a, b) =>
+      String((a as { id?: string }).id || "").localeCompare(
+        String((b as { id?: string }).id || "")
+      )
+    );
+
+  const favoriteArtists = (Array.isArray(profile.favoriteArtists) ? profile.favoriteArtists : [])
+    .map((a) => ({
+      slug: a.slug,
+      name: a.name,
+      role: a.role || "",
+      tmdbId: a.tmdbId ?? null,
+      gender: a.gender ?? null,
+      knownForDepartment: a.knownForDepartment || "",
+      profileUrl: a.profileUrl || "",
+    }))
+    .sort((a, b) => a.slug.localeCompare(b.slug));
+
+  const payload = JSON.stringify({
+    userLists: lists,
+    itemStates,
+    diary,
+    favoriteArtists,
+    settings: profile.settings ? canonicalizeValue(profile.settings) : null,
+    shareHandle: profile.shareHandle || "",
+  });
+
+  return hash64Hex(payload);
+}
+
 /**
  * Computes lightweight summary metadata for UI lock/confirmation badges without
  * exposing private diary notes or ratings before authentication.

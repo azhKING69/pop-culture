@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -19,7 +19,7 @@ import {
   listsContentSignature,
   sanitizeCatalogItem,
 } from "@/lib/catalog-sanitize";
-import { buildEditorProfileSnapshot } from "@/lib/editor-profile";
+import { buildEditorProfileSnapshot, hashEditorProfile } from "@/lib/editor-profile";
 import { fetchRemoteCatalogChunked } from "@/lib/catalog-fetch";
 import { ModalPortal } from "@/components/ModalPortal";
 import type {
@@ -236,6 +236,7 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
   const [verifiedPassword, setVerifiedPassword] = useState<string | null>(null);
   const [firestoreConfigured, setFirestoreConfigured] = useState(true);
   const [profileMeta, setProfileMeta] = useState<EditorProfileMeta | null>(null);
+  const [cloudProfileHash, setCloudProfileHash] = useState<string | null>(null);
   const [localProfileVersion, setLocalProfileVersion] = useState<number | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [loadingProfile, setLoadingProfile] = useState(false);
@@ -255,6 +256,7 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
     setVerifiedPassword(null);
     setFirestoreConfigured(true);
     setProfileMeta(null);
+    setCloudProfileHash(null);
     setLocalProfileVersion(readLocalProfileVersion());
     setLoadingDiff(false);
     setLoadingProfile(false);
@@ -344,6 +346,9 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
       if (data.profileMeta) {
         setProfileMeta(data.profileMeta as EditorProfileMeta);
       }
+      if (typeof data.profileHash === "string" || data.profileHash === null) {
+        setCloudProfileHash(data.profileHash);
+      }
       if (isConfigured) {
         void fetchLiveCatalog();
       }
@@ -387,6 +392,11 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
       writeLocalProfileVersion(ver);
       setLocalProfileVersion(ver);
       if (data.profileMeta) setProfileMeta(data.profileMeta as EditorProfileMeta);
+      if (typeof data.profileHash === "string") {
+        setCloudProfileHash(data.profileHash);
+      } else {
+        setCloudProfileHash(hashEditorProfile(profile));
+      }
 
       // Refresh diff cleanly with the newly loaded user lists/favorites
       if (remote) {
@@ -449,6 +459,11 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
       writeLocalProfileVersion(newVer);
       setLocalProfileVersion(newVer);
       if (data.profileMeta) setProfileMeta(data.profileMeta as EditorProfileMeta);
+      if (typeof data.profileHash === "string") {
+        setCloudProfileHash(data.profileHash);
+      } else {
+        setCloudProfileHash(hashEditorProfile(snapshot));
+      }
       if (Array.isArray(data.editorLists)) {
         setEditorLists(data.editorLists);
         if (remote) {
@@ -535,6 +550,11 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
         writeLocalProfileVersion(pm.version);
         setLocalProfileVersion(pm.version);
       }
+      if (typeof data.profileHash === "string") {
+        setCloudProfileHash(data.profileHash);
+      } else {
+        setCloudProfileHash(hashEditorProfile(nextProfile));
+      }
 
       const nextRemote: RemoteCatalogState = {
         version: newVer,
@@ -598,6 +618,27 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
       e.target.value = "";
     }
   };
+
+  const localProfileHash = useMemo(() => {
+    if (!open || !verifiedPassword) return null;
+    const snap = buildEditorProfileSnapshot({
+      items,
+      userLists,
+      diary,
+      favoriteArtists,
+      settings,
+      shareHandle: readShareHandle(),
+      catalogVersion,
+      version: 0,
+    });
+    return hashEditorProfile(snap);
+  }, [open, verifiedPassword, items, userLists, diary, favoriteArtists, settings, catalogVersion]);
+
+  const profileDirty =
+    !cloudExists ||
+    (cloudProfileHash !== null &&
+      localProfileHash !== null &&
+      localProfileHash !== cloudProfileHash);
 
   const changed = hasAnyDiff(diff);
   const previewAddedTitles = diff ? [...diff.addedMovies, ...diff.addedSeries] : [];
@@ -870,7 +911,7 @@ export function AdminPublishModal({ open, onClose }: AdminPublishModalProps) {
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      disabled={busy || !firestoreConfigured || !canWrite}
+                      disabled={busy || !firestoreConfigured || !canWrite || !profileDirty}
                       onClick={handleSaveProfileOnly}
                       className="flex h-10 items-center justify-center gap-1.5 border border-[#342821]/40 bg-[#f6f0df] text-xs font-bold text-[#342821] transition-colors hover:border-[#3f7d7e] hover:text-[#3f7d7e] disabled:cursor-not-allowed disabled:opacity-45"
                     >
