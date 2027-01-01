@@ -845,11 +845,7 @@ function MyListsContent() {
     const listItems = activeList.itemIds
       .map((id) => getById(id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
-      .sort((a, b) =>
-        isFavorites
-          ? a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || b.year - a.year
-          : b.year - a.year || a.title.localeCompare(b.title)
-      );
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || b.year - a.year);
 
     return (
       <div className="space-y-4 animate-fade-up sm:space-y-6">
@@ -1211,12 +1207,7 @@ function MyListsContent() {
             const allEntries = list.itemIds
               .map((id) => getById(id))
               .filter((x): x is NonNullable<typeof x> => Boolean(x))
-              .sort((a, b) =>
-                isFavorites
-                  ? a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) ||
-                    b.year - a.year
-                  : b.year - a.year || a.title.localeCompare(b.title)
-              );
+              .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || b.year - a.year);
             const preview = allEntries.slice(0, 3);
             const remaining = Math.max(0, allEntries.length - 3);
             const draggable = Boolean(options?.draggable);
