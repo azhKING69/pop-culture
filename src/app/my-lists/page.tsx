@@ -134,8 +134,13 @@ function MyListsContent() {
   }, [favoriteArtists]);
 
   const filteredFavoriteArtists = useMemo(() => {
-    if (artistFlag === "all") return favoriteArtists;
-    return favoriteArtists.filter((a) => getArtistBucket(a) === artistFlag);
+    const base =
+      artistFlag === "all"
+        ? favoriteArtists
+        : favoriteArtists.filter((a) => getArtistBucket(a) === artistFlag);
+    return [...base].sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+    );
   }, [favoriteArtists, artistFlag]);
 
   const scrollKey =
@@ -840,7 +845,11 @@ function MyListsContent() {
     const listItems = activeList.itemIds
       .map((id) => getById(id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
-      .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+      .sort((a, b) =>
+        isFavorites
+          ? a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || b.year - a.year
+          : b.year - a.year || a.title.localeCompare(b.title)
+      );
 
     return (
       <div className="space-y-4 animate-fade-up sm:space-y-6">
@@ -1189,7 +1198,9 @@ function MyListsContent() {
           ];
           const favList =
             userLists.find((l) => l.id === FAVORITES_LIST_ID || Boolean(l.locked)) || null;
-          const artistPreview = favoriteArtists.slice(0, 3);
+          const artistPreview = [...favoriteArtists]
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+            .slice(0, 3);
           const artistRemaining = Math.max(0, favoriteArtists.length - 3);
 
           const renderListFace = (
@@ -1200,7 +1211,12 @@ function MyListsContent() {
             const allEntries = list.itemIds
               .map((id) => getById(id))
               .filter((x): x is NonNullable<typeof x> => Boolean(x))
-              .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+              .sort((a, b) =>
+                isFavorites
+                  ? a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) ||
+                    b.year - a.year
+                  : b.year - a.year || a.title.localeCompare(b.title)
+              );
             const preview = allEntries.slice(0, 3);
             const remaining = Math.max(0, allEntries.length - 3);
             const draggable = Boolean(options?.draggable);

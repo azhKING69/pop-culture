@@ -45,7 +45,11 @@ function EditorsListsContent() {
     const listItems = activeList.itemIds
       .map((id) => getById(id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
-      .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+      .sort((a, b) =>
+        isFavorites
+          ? a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || b.year - a.year
+          : b.year - a.year || a.title.localeCompare(b.title)
+      );
 
     return (
       <div className="space-y-4 animate-fade-up sm:space-y-6">
@@ -146,7 +150,12 @@ function EditorsListsContent() {
             const allEntries = list.itemIds
               .map((id) => getById(id))
               .filter((x): x is NonNullable<typeof x> => Boolean(x))
-              .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+              .sort((a, b) =>
+                isFavorites
+                  ? a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) ||
+                    b.year - a.year
+                  : b.year - a.year || a.title.localeCompare(b.title)
+              );
             const preview = allEntries.slice(0, 3);
             const remaining = Math.max(0, allEntries.length - 3);
 
