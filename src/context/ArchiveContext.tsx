@@ -6,6 +6,7 @@ import {
   type ArchiveSnapshot,
   type CustomList,
   type DiaryEntry,
+  type EditorProfileSnapshot,
   type FavoriteArtist,
   type MediaItem,
   type SeasonItem,
@@ -21,6 +22,7 @@ import {
   SEED_LISTS,
 } from "@/lib/seed-data";
 import { fetchRemoteCatalogChunked, type RemoteCatalogMeta } from "@/lib/catalog-fetch";
+import { applyEditorProfileToItems } from "@/lib/editor-profile";
 import {
   ARCHIVE_VERSION,
   FAVORITES_LIST_ID,
@@ -139,6 +141,7 @@ interface ArchiveContextValue {
   importCsv: (csvText: string) => CsvImportResult;
   resetStats: () => void;
   resetArchive: () => void;
+  applyEditorProfile: (profile: EditorProfileSnapshot) => void;
   setCatalogVersion: (version: number) => void;
   setEditorLists: (lists: CustomList[]) => void;
 
@@ -1097,6 +1100,26 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
     notify("Personal data cleared — Archive, Franchises & Editor's kept", "emerald");
   }, [notify]);
 
+  const applyEditorProfile = useCallback(
+    (profile: EditorProfileSnapshot) => {
+      setItems((prev) => applyEditorProfileToItems(prev, profile));
+      setDiary(Array.isArray(profile.diary) ? profile.diary : []);
+      setUserLists(ensureFavoritesList(Array.isArray(profile.userLists) ? profile.userLists : []));
+      setFavoriteArtists(Array.isArray(profile.favoriteArtists) ? profile.favoriteArtists : []);
+      if (profile.settings) {
+        setSettings((prev) => ({ ...prev, ...profile.settings }));
+      }
+      if (typeof profile.shareHandle === "string") {
+        try {
+          window.localStorage.setItem("popculture_share_handle_v1", profile.shareHandle);
+        } catch {
+          // ignore
+        }
+      }
+    },
+    []
+  );
+
   const itemById = useMemo(
     () => new Map(items.map((it) => [it.id, it])),
     [items]
@@ -1172,6 +1195,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       importCsv,
       resetStats,
       resetArchive,
+      applyEditorProfile,
       setCatalogVersion,
       setEditorLists,
       getBySlug,
@@ -1222,6 +1246,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       importCsv,
       resetStats,
       resetArchive,
+      applyEditorProfile,
       getBySlug,
       getById,
     ]

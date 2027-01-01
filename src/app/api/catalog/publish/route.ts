@@ -6,8 +6,9 @@ import {
   sanitizeCatalogItem,
   sanitizeListArray,
 } from "@/lib/catalog-sanitize";
+import { summarizeEditorProfile } from "@/lib/editor-profile";
 import { CATALOG_VERSION } from "@/lib/seed-data";
-import type { CustomList, MediaItem } from "@/types/media";
+import type { CustomList, EditorProfileSnapshot, MediaItem } from "@/types/media";
 
 function verifyPassword(submitted: string): boolean {
   const expected = process.env.ADMIN_PASSWORD;
@@ -21,12 +22,14 @@ function verifyPassword(submitted: string): boolean {
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
-      mode?: "verify" | "publish_diff";
+      mode?: "verify" | "load_profile" | "save_profile" | "publish_diff";
       password?: string;
       upsertedItems?: MediaItem[];
       removedItemIds?: string[];
       lists?: CustomList[] | null;
       editorLists?: CustomList[] | null;
+      editorProfile?: EditorProfileSnapshot | null;
+      baseProfileVersion?: number | null;
     };
 
     const expected = process.env.ADMIN_PASSWORD;
@@ -46,17 +49,22 @@ export async function POST(req: NextRequest) {
     const db = getAdminDb();
 
     if (body.mode === "verify") {
+      if (!db) {
+        return NextResponse.json({
+          ok: true,
+          firestoreConfigured: false,
+          profileMeta: summarizeEditorProfile(null),
+        });
+      }
+      const profileSnap = await db.collection("catalog").doc("editor_profile").get();
+      const profileData = profileSnap.exists
+        ? (profileSnap.data() as EditorProfileSnapshot)
+        : null;
       return NextResponse.json({
         ok: true,
-        firestoreConfigured: Boolean(db),
+        firestoreConfigured: true,
+        profileMeta: summarizeEditorProfile(profileData),
       });
-    }
-
-    if (body.mode !== "publish_diff") {
-      return NextResponse.json(
-        { error: "Only diff-only publishing (mode: publish_diff) is supported." },
-        { status: 400 }
-      );
     }
 
     if (!db) {
@@ -69,18 +77,121 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const col = db.collection("catalog");
+
+    // Password-protected pull of the Editor's private profile (diary, ratings, lists, artists, progress)
+    if (body.mode === "load_profile") {
+      const profileSnap = await col.doc("editor_profile").get();
+      if (!profileSnap.exists) {
+        return NextResponse.json({
+          ok: true,
+          exists: false,
+          profile: null,
+          profileMeta: summarizeEditorProfile(null),
+        });
+      }
+      const profile = profileSnap.data() as EditorProfileSnapshot;
+      return NextResponse.json({
+        ok: true,
+        exists: true,
+        profile,
+        profileMeta: summarizeEditorProfile(profile),
+      });
+    }
+
+    // Password-protected save of ONLY the Editor's private profile (with optimistic version check)
+    if (body.mode === "save_profile") {
+      const incoming = body.editorProfile;
+      if (!incoming || !Array.isArray(incoming.itemStates)) {
+        return NextResponse.json({ error: "Missing editor profile payload." }, { status: 400 });
+      }
+      const profileSnap = await col.doc("editor_profile").get();
+      const existing = profileSnap.exists
+        ? (profileSnap.data() as EditorProfileSnapshot)
+        : null;
+      const currentVersion = Number(existing?.version) || 0;
+      const baseVersion =
+        typeof body.baseProfileVersion === "number" ? body.baseProfileVersion : null;
+
+      if (existing && baseVersion !== null && baseVersion < currentVersion) {
+        return NextResponse.json(
+          {
+            error: `Cloud profile is newer (v${currentVersion} vs your v${baseVersion}). Reload Editor's Profile first.`,
+            conflict: true,
+            profileMeta: summarizeEditorProfile(existing),
+          },
+          { status: 409 }
+        );
+      }
+
+      const now = new Date().toISOString();
+      const nextProfileVersion = currentVersion + 1;
+      const savedProfile: EditorProfileSnapshot = {
+        ...incoming,
+        version: nextProfileVersion,
+        updatedAt: now,
+      };
+
+      const batch = db.batch();
+      let writtenDocs = 0;
+
+      batch.set(col.doc("editor_profile"), savedProfile);
+      writtenDocs += 1;
+
+      let savedEditorLists: CustomList[] | undefined;
+      if (Array.isArray(body.editorLists)) {
+        const metaSnap = await col.doc("meta").get();
+        const metaData = metaSnap.exists ? (metaSnap.data() as Record<string, unknown>) : {};
+        savedEditorLists = body.editorLists;
+        batch.set(col.doc("editors"), {
+          lists: savedEditorLists,
+          version: Number(metaData.version) || CATALOG_VERSION,
+        });
+        batch.set(
+          col.doc("meta"),
+          {
+            ...metaData,
+            editorListCount: savedEditorLists.length,
+            updatedAt: now,
+          },
+          { merge: true }
+        );
+        writtenDocs += 2;
+      }
+
+      await batch.commit();
+
+      return NextResponse.json({
+        ok: true,
+        profileVersion: nextProfileVersion,
+        profileMeta: summarizeEditorProfile(savedProfile),
+        ...(savedEditorLists ? { editorLists: savedEditorLists } : {}),
+        writtenDocs,
+        updatedAt: now,
+      });
+    }
+
+    if (body.mode !== "publish_diff") {
+      return NextResponse.json(
+        { error: "Only diff-only publishing (mode: publish_diff) is supported." },
+        { status: 400 }
+      );
+    }
+
     const upsertedRaw = Array.isArray(body.upsertedItems) ? body.upsertedItems : [];
     const removedIds = new Set(
       Array.isArray(body.removedItemIds) ? body.removedItemIds : []
     );
     const hasListsUpdate = Array.isArray(body.lists);
     const hasEditorsUpdate = Array.isArray(body.editorLists);
+    const incomingProfile = body.editorProfile || null;
 
     if (
       upsertedRaw.length === 0 &&
       removedIds.size === 0 &&
       !hasListsUpdate &&
-      !hasEditorsUpdate
+      !hasEditorsUpdate &&
+      !incomingProfile
     ) {
       return NextResponse.json({
         ok: true,
@@ -89,7 +200,32 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const col = db.collection("catalog");
+    // Optimistic version check against cloud editor_profile
+    const profileSnap = await col.doc("editor_profile").get();
+    const existingProfile = profileSnap.exists
+      ? (profileSnap.data() as EditorProfileSnapshot)
+      : null;
+    const currentProfileVersion = Number(existingProfile?.version) || 0;
+    const baseProfileVersion =
+      typeof body.baseProfileVersion === "number" ? body.baseProfileVersion : null;
+
+    if (
+      existingProfile &&
+      (baseProfileVersion === null || baseProfileVersion < currentProfileVersion)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            baseProfileVersion === null
+              ? "Load Editor's Profile first before publishing."
+              : `Cloud profile is newer (v${currentProfileVersion} vs your v${baseProfileVersion}). Reload Editor's Profile first.`,
+          conflict: true,
+          profileMeta: summarizeEditorProfile(existingProfile),
+        },
+        { status: 409 }
+      );
+    }
+
     const metaSnap = await col.doc("meta").get();
     const metaData = metaSnap.exists
       ? (metaSnap.data() as {
@@ -205,6 +341,20 @@ export async function POST(req: NextRequest) {
     });
     writtenDocs += 1;
 
+    let savedProfileMeta = summarizeEditorProfile(existingProfile);
+    if (incomingProfile) {
+      const nextProfileVersion = currentProfileVersion + 1;
+      const savedProfile: EditorProfileSnapshot = {
+        ...incomingProfile,
+        version: nextProfileVersion,
+        catalogVersion: nextVersion,
+        updatedAt: now,
+      };
+      batch.set(col.doc("editor_profile"), savedProfile);
+      savedProfileMeta = summarizeEditorProfile(savedProfile);
+      writtenDocs += 1;
+    }
+
     await batch.commit();
 
     return NextResponse.json({
@@ -214,6 +364,7 @@ export async function POST(req: NextRequest) {
       franchiseCount: finalFranchiseCount,
       editorListCount: finalEditorCount,
       ...(savedEditorLists ? { editorLists: savedEditorLists } : {}),
+      profileMeta: savedProfileMeta,
       upsertedCount: sanitizedUpserts.length,
       removedCount: removedIds.size,
       writtenDocs,

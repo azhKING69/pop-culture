@@ -228,6 +228,43 @@ export interface ArchiveSnapshot {
   settings: UserSettings;
 }
 
+export interface EditorProfileItemState {
+  id: string;
+  status: WatchStatus;
+  favorite?: boolean;
+  userRating?: number | null;
+  rewatchCount?: number;
+  watchedDate?: string | null;
+  personalNotes?: string;
+  review?: string;
+  tags?: string[];
+  watchedEpisodes?: string[]; // "seasonNumber:episodeNumber"
+}
+
+export interface EditorProfileSnapshot {
+  version: number;
+  catalogVersion: number;
+  updatedAt: string;
+  userLists: CustomList[];
+  diary: DiaryEntry[];
+  favoriteArtists: FavoriteArtist[];
+  settings?: UserSettings;
+  shareHandle?: string;
+  itemStates: EditorProfileItemState[];
+}
+
+export interface EditorProfileMeta {
+  exists: boolean;
+  version: number;
+  catalogVersion: number;
+  updatedAt: string | null;
+  listCount: number;
+  favoriteCount: number;
+  diaryCount: number;
+  artistCount: number;
+  trackedCount: number;
+}
+
 export const STATUS_META: Record<
   WatchStatus,
   { label: string; shortLabel: string; color: string; bg: string; border: string }
