@@ -5,7 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, Edit3, Plus, Search, Trash2, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { resolvePosterUrl } from "@/lib/poster-url";
-import { consumeScroll, saveScroll, scrollToY } from "@/lib/nav-state";
+import {
+  consumeScroll,
+  goUp,
+  recordRouteVisit,
+  registerBackHandler,
+  saveScroll,
+  scrollToY,
+} from "@/lib/nav-state";
 import { MediaCard } from "@/components/MediaCard";
 import { ModalPortal } from "@/components/ModalPortal";
 
@@ -19,7 +26,20 @@ function ListsContent() {
 
   useEffect(() => {
     setSelectedListId(listParam);
+    if (typeof window !== "undefined") {
+      recordRouteVisit(window.location.pathname + window.location.search);
+    }
   }, [listParam]);
+
+  useEffect(() => {
+    if (!selectedListId) return;
+    return registerBackHandler(() => {
+      setPickerOpen(false);
+      setRemoveMode(false);
+      setPickerQuery("");
+      goUp(router, "/lists");
+    });
+  }, [selectedListId, router]);
 
   const scrollKey = selectedListId ? `/lists?list=${selectedListId}` : "/lists";
 
@@ -90,7 +110,6 @@ function ListsContent() {
     setSubtitle("");
     setDescription("");
     setCreateOpen(false);
-    setSelectedListId(created.id);
     router.push(`/lists?list=${encodeURIComponent(created.id)}`, { scroll: true });
   };
 
@@ -125,11 +144,10 @@ function ListsContent() {
           <button
             type="button"
             onClick={() => {
-              setSelectedListId(null);
               setPickerOpen(false);
               setRemoveMode(false);
               setPickerQuery("");
-              router.replace("/lists", { scroll: false });
+              goUp(router, "/lists");
             }}
             aria-label="Back to Franchises"
             className="inline-flex h-8 w-8 items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f] sm:h-auto sm:w-auto sm:justify-start"
@@ -452,7 +470,6 @@ function ListsContent() {
               type="button"
               onClick={() => {
                 saveScroll("/lists");
-                setSelectedListId(list.id);
                 router.push(`/lists?list=${encodeURIComponent(list.id)}`, { scroll: true });
               }}
               className="group flex h-full flex-col text-left"

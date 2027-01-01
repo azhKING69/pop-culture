@@ -6,7 +6,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Heart, Sparkles } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { resolvePosterUrl } from "@/lib/poster-url";
-import { consumeScroll, saveScroll, scrollToY } from "@/lib/nav-state";
+import {
+  consumeScroll,
+  goUp,
+  recordRouteVisit,
+  registerBackHandler,
+  saveScroll,
+  scrollToY,
+} from "@/lib/nav-state";
 import { MediaCard } from "@/components/MediaCard";
 
 function EditorsListsContent() {
@@ -19,7 +26,15 @@ function EditorsListsContent() {
 
   useEffect(() => {
     setSelectedListId(listParam);
+    if (typeof window !== "undefined") {
+      recordRouteVisit(window.location.pathname + window.location.search);
+    }
   }, [listParam]);
+
+  useEffect(() => {
+    if (!selectedListId) return;
+    return registerBackHandler(() => goUp(router, "/editors"));
+  }, [selectedListId, router]);
 
   const scrollKey = selectedListId ? `/editors?list=${selectedListId}` : "/editors";
 
@@ -52,10 +67,7 @@ function EditorsListsContent() {
         <div className="flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
-            onClick={() => {
-              setSelectedListId(null);
-              router.replace("/editors", { scroll: false });
-            }}
+            onClick={() => goUp(router, "/editors")}
             aria-label="Back to Editor's"
             className="inline-flex h-8 w-8 items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f] sm:h-auto sm:w-auto sm:justify-start"
           >
@@ -162,7 +174,6 @@ function EditorsListsContent() {
                 type="button"
                 onClick={() => {
                   saveScroll("/editors");
-                  setSelectedListId(list.id);
                   router.push(`/editors?list=${encodeURIComponent(list.id)}`, { scroll: true });
                 }}
                 className="group flex h-full flex-col text-left"

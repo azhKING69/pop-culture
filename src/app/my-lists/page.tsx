@@ -7,7 +7,15 @@ import { ArrowLeft, Check, Edit3, Heart, Plus, Search, Sparkles, Trash2, Users, 
 import { useArchive } from "@/context/ArchiveContext";
 import { FAVORITES_LIST_ID } from "@/lib/storage";
 import { resolvePosterUrl } from "@/lib/poster-url";
-import { consumeScroll, replaceUrlQuietly, saveScroll, scrollToY } from "@/lib/nav-state";
+import {
+  consumeScroll,
+  goUp,
+  recordRouteVisit,
+  registerBackHandler,
+  replaceUrlQuietly,
+  saveScroll,
+  scrollToY,
+} from "@/lib/nav-state";
 import type { FavoriteArtist } from "@/types/media";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { MediaCard } from "@/components/MediaCard";
@@ -67,17 +75,34 @@ function MyListsContent() {
 
   useEffect(() => {
     setSelectedListId(resolvedListParam);
+    if (typeof window !== "undefined") {
+      recordRouteVisit(window.location.pathname + window.location.search);
+    }
   }, [resolvedListParam]);
 
-  // Keep selected Artists flag in URL so Back from a person page restores the exact flag
+  // Keep selected Artists flag in URL so Back from a person page restores the exact flag.
+  // Only replace once Next.js has committed `?list=artists` so we never overwrite `/my-lists` in history.
   useEffect(() => {
     if (selectedListId !== ARTISTS_VIEW_ID) return;
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("list") !== "artists") return;
     const url =
       artistFlag === "all"
         ? "/my-lists?list=artists"
         : `/my-lists?list=artists&role=${artistFlag}`;
     replaceUrlQuietly(url);
   }, [selectedListId, artistFlag]);
+
+  // Register logical Escape target when inside Artists or any list detail view
+  useEffect(() => {
+    if (!selectedListId) return;
+    return registerBackHandler(() => {
+      setPickerOpen(false);
+      setRemoveMode(false);
+      setPickerQuery("");
+      goUp(router, "/my-lists");
+    });
+  }, [selectedListId, router]);
 
   // Auto-enrich any saved artists missing TMDB gender / department (CDN-cached, saved once to IndexedDB)
   useEffect(() => {
@@ -512,7 +537,6 @@ function MyListsContent() {
     setSubtitle("");
     setDescription("");
     setCreateOpen(false);
-    setSelectedListId(created.id);
     router.push(`/my-lists?list=${encodeURIComponent(created.id)}`, { scroll: true });
   };
 
@@ -542,11 +566,10 @@ function MyListsContent() {
           <button
             type="button"
             onClick={() => {
-              setSelectedListId(null);
               setPickerOpen(false);
               setRemoveMode(false);
               setPickerQuery("");
-              router.replace("/my-lists", { scroll: false });
+              goUp(router, "/my-lists");
             }}
             aria-label="Back to My Lists"
             className="inline-flex h-8 w-8 items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f] sm:h-auto sm:w-auto sm:justify-start"
@@ -853,11 +876,10 @@ function MyListsContent() {
           <button
             type="button"
             onClick={() => {
-              setSelectedListId(null);
               setPickerOpen(false);
               setRemoveMode(false);
               setPickerQuery("");
-              router.replace("/my-lists", { scroll: false });
+              goUp(router, "/my-lists");
             }}
             aria-label="Back to My Lists"
             className="inline-flex h-8 w-8 items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f] sm:h-auto sm:w-auto sm:justify-start"
@@ -1217,7 +1239,6 @@ function MyListsContent() {
             const openList = () => {
               if (floating || justDraggedRef.current) return;
               saveScroll("/my-lists");
-              setSelectedListId(list.id);
               router.push(`/my-lists?list=${encodeURIComponent(list.id)}`, { scroll: true });
             };
 
@@ -1342,7 +1363,6 @@ function MyListsContent() {
                 onClick={() => {
                   if (justDraggedRef.current) return;
                   saveScroll("/my-lists");
-                  setSelectedListId(ARTISTS_VIEW_ID);
                   router.push("/my-lists?list=artists", { scroll: true });
                 }}
                 className="group flex h-full flex-col text-left"

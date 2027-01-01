@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Heart, Loader2, Plus, Sparkles, Star } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { slugify, splitPeople } from "@/lib/format";
@@ -10,7 +10,9 @@ import {
   consumeScroll,
   getLastArchiveUrl,
   getSearchReturnUrl,
+  goUp,
   readNavState,
+  registerBackHandler,
   replaceUrlQuietly,
   saveLastPersonUrl,
   saveNavState,
@@ -49,6 +51,7 @@ const PAGE_SIZE = 50;
 
 function PersonContent() {
   const params = useParams<{ slug: string }>();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const {
     items,
@@ -385,6 +388,10 @@ function PersonContent() {
       ? "Back"
       : "Back to Archive";
 
+  useEffect(() => {
+    return registerBackHandler(() => goUp(router, backHref));
+  }, [backHref, router]);
+
   const initials = shownName
     .split(/\s+/)
     .filter(Boolean)
@@ -400,6 +407,11 @@ function PersonContent() {
       <div className="flex items-center justify-between gap-3">
         <Link
           href={backHref}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            goUp(router, backHref);
+          }}
           className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#3f7d7e] hover:text-[#bf574f]"
         >
           <ArrowLeft className="h-4 w-4" /> {backLabel}

@@ -134,13 +134,96 @@ export function getSearchReturnUrl(fallback = "/"): string {
   }
 }
 
+const routeTrail: string[] = [];
+let activeBackHandler: (() => void) | null = null;
+
+function trailKey(url: string): string {
+  try {
+    const u = new URL(url, "http://localhost");
+    const list = u.searchParams.get("list");
+    return list ? `${u.pathname}?list=${list}` : u.pathname;
+  } catch {
+    return url.split("?")[0] || "/";
+  }
+}
+
+export function recordRouteVisit(url: string) {
+  if (typeof window === "undefined" || !url.startsWith("/")) return;
+  const key = trailKey(url);
+  if (routeTrail.length > 0 && trailKey(routeTrail[routeTrail.length - 1]) === key) {
+    routeTrail[routeTrail.length - 1] = url;
+    return;
+  }
+  routeTrail.push(url);
+  if (routeTrail.length > 40) routeTrail.shift();
+}
+
+export function handlePopStateTrail() {
+  if (typeof window === "undefined") return;
+  const current = window.location.pathname + window.location.search;
+  const key = trailKey(current);
+  const idx = routeTrail.map(trailKey).lastIndexOf(key);
+  if (idx >= 0) {
+    routeTrail.splice(idx + 1);
+  } else {
+    routeTrail.push(current);
+  }
+}
+
+export function registerBackHandler(handler: () => void): () => void {
+  activeBackHandler = handler;
+  return () => {
+    if (activeBackHandler === handler) {
+      activeBackHandler = null;
+    }
+  };
+}
+
+export function runBackHandler(): boolean {
+  if (activeBackHandler) {
+    activeBackHandler();
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Navigates cleanly up to `parentUrl`.
+ * If the immediately previous entry in our in-app trail already matches `parentUrl`,
+ * pop via `router.back()` so there are zero duplicate entries or ping-pong loops.
+ * Otherwise replace/navigate straight to `parentUrl` (never a random earlier page).
+ */
+export function goUp(
+  router: { back: () => void; replace: (url: string, opts?: { scroll?: boolean }) => void },
+  parentUrl: string
+) {
+  if (typeof window === "undefined") {
+    router.replace(parentUrl, { scroll: false });
+    return;
+  }
+  const prev = routeTrail.length >= 2 ? routeTrail[routeTrail.length - 2] : null;
+  if (prev && trailKey(prev) === trailKey(parentUrl)) {
+    routeTrail.pop();
+    router.back();
+    return;
+  }
+  router.replace(parentUrl, { scroll: false });
+}
+
 /**
  * Quietly update URL query string via replaceState without pushing history entries
  * or triggering Next.js RSC reloads on every keystroke.
+ * Never replaces across different pathnames so in-flight router.push navigations
+ * cannot accidentally clobber the previous page's history entry.
  */
 export function replaceUrlQuietly(url: string) {
   if (typeof window === "undefined") return;
   const current = window.location.pathname + window.location.search;
   if (current === url) return;
+  const nextPath = url.split("?")[0];
+  if (nextPath && nextPath !== window.location.pathname) return;
   window.history.replaceState(window.history.state, "", url);
+  if (routeTrail.length > 0) {
+    routeTrail[routeTrail.length - 1] = url;
+  }
 }

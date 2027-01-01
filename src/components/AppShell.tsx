@@ -18,6 +18,7 @@ import { useArchive } from "@/context/ArchiveContext";
 import { CommandPalette } from "@/components/CommandPalette";
 import { AddMediaModal } from "@/components/AddMediaModal";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { handlePopStateTrail, recordRouteVisit, runBackHandler } from "@/lib/nav-state";
 
 const LEFT_NAV = [
   { href: "/", label: "Home" },
@@ -51,7 +52,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isHome = pathname === "/";
 
-  // Global Esc shortcut -> navigate back (unless a modal, dropdown, or input is active)
+  // Track in-app route trail so Back/Esc cleanly pops to parent instead of bouncing randomly
+  useEffect(() => {
+    const onPopState = () => handlePopStateTrail();
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      recordRouteVisit(window.location.pathname + window.location.search);
+    }
+  }, [pathname]);
+
+  // Global Esc shortcut -> go up to logical parent (never blind router.back())
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -70,12 +84,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         active.blur();
         return;
       }
-      if (pathname !== "/") {
-        if (window.history.length > 1) {
-          router.back();
-        } else {
-          router.push("/");
-        }
+      if (pathname === "/") return;
+      if (runBackHandler()) return;
+      // Fallback: deterministic logical parent by URL (never jumps to random prior pages)
+      const params =
+        typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+      if (
+        (pathname === "/my-lists" || pathname === "/editors" || pathname === "/lists") &&
+        params?.get("list")
+      ) {
+        router.replace(pathname, { scroll: false });
+      } else {
+        router.push("/");
       }
     };
     window.addEventListener("keydown", onKeyDown);

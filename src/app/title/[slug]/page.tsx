@@ -25,7 +25,13 @@ import {
 import { useArchive } from "@/context/ArchiveContext";
 import { STATUS_META, type WatchStatus } from "@/types/media";
 import { formatDateLong, formatRuntime, getSeriesProgress, slugify, splitPeople } from "@/lib/format";
-import { getLastArchiveUrl, getLastPersonUrl, getSearchReturnUrl } from "@/lib/nav-state";
+import {
+  getLastArchiveUrl,
+  getLastPersonUrl,
+  getSearchReturnUrl,
+  goUp,
+  registerBackHandler,
+} from "@/lib/nav-state";
 import { CinemaPoster } from "@/components/CinemaPoster";
 import { StarRating } from "@/components/StarRating";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -135,6 +141,10 @@ export default function TitleDetailPage() {
     : fromParam === "home"
     ? "Back to Home"
     : "Back to Archive";
+
+  useEffect(() => {
+    return registerBackHandler(() => goUp(router, backHref));
+  }, [backHref, router]);
   const {
     getBySlug,
     items,
@@ -426,6 +436,11 @@ export default function TitleDetailPage() {
       <div className="flex flex-row items-center justify-between gap-2 sm:gap-3">
         <Link
           href={backHref}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            goUp(router, backHref);
+          }}
           className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#3f7d7e] hover:text-[#bf574f] sm:text-xs sm:tracking-[0.08em]"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" />
