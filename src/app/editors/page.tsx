@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Heart, Sparkles } from "lucide-react";
+import { ArrowLeft, Heart, Search, Sparkles, X } from "lucide-react";
 import { useArchive } from "@/context/ArchiveContext";
 import { resolvePosterUrl } from "@/lib/poster-url";
 import {
@@ -22,10 +22,14 @@ function EditorsListsContent() {
   const { editorLists, getById } = useArchive();
   const listParam = searchParams.get("list");
   const [selectedListId, setSelectedListId] = useState<string | null>(listParam);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const restoredScrollRef = useRef<string | null>(null);
 
   useEffect(() => {
     setSelectedListId(listParam);
+    setSearchQuery("");
+    setMobileSearchOpen(false);
     if (typeof window !== "undefined") {
       recordRouteVisit(window.location.pathname + window.location.search);
     }
@@ -61,6 +65,14 @@ function EditorsListsContent() {
       .map((id) => getById(id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
       .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || b.year - a.year);
+    const trimmedSearch = searchQuery.trim().toLowerCase();
+    const visibleItems = trimmedSearch
+      ? listItems.filter((it) =>
+          `${it.title} ${it.originalTitle || ""} ${it.year} ${it.director} ${it.genres.join(" ")}`
+            .toLowerCase()
+            .includes(trimmedSearch)
+        )
+      : listItems;
 
     return (
       <div className="space-y-4 animate-fade-up sm:space-y-6">
@@ -74,9 +86,24 @@ function EditorsListsContent() {
             <ArrowLeft className="h-4 w-4" />
             <span className="hidden sm:inline">Editor&apos;s</span>
           </button>
-          <span className="bg-[#eae1c9] px-2.5 py-1 font-ticket text-[10px] font-bold uppercase tracking-[0.1em] text-[#5c4b3f]">
-            Read-only
-          </span>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((o) => !o)}
+              aria-label="Search titles"
+              title="Search titles"
+              className={`inline-flex h-8 w-8 items-center justify-center border text-xs font-bold transition-colors sm:hidden ${
+                mobileSearchOpen || searchQuery
+                  ? "border-[#3f7d7e] bg-[#3f7d7e] text-[#f6f0df]"
+                  : "border-[#5c4b3f]/35 bg-[#f6f0df] text-[#342821]"
+              }`}
+            >
+              <Search className="h-4 w-4" />
+            </button>
+            <span className="bg-[#eae1c9] px-2.5 py-1 font-ticket text-[10px] font-bold uppercase tracking-[0.1em] text-[#5c4b3f]">
+              Read-only
+            </span>
+          </div>
         </div>
 
         {/* Mobile: compact inline header (saves ~110px) */}
@@ -86,23 +113,70 @@ function EditorsListsContent() {
             <span className="truncate">{activeList.name}</span>
           </h1>
           <span className="shrink-0 font-ticket text-[10px] font-bold uppercase tracking-[0.08em] text-[#3f7d7e]">
-            {listItems.length} {listItems.length === 1 ? "title" : "titles"}
+            {trimmedSearch
+              ? `${visibleItems.length} / ${listItems.length}`
+              : `${listItems.length} ${listItems.length === 1 ? "title" : "titles"}`}
           </span>
         </div>
 
-        {/* Desktop: original card header (untouched) */}
-        <div className="retro-card hidden border-l-4 border-l-[#bf574f] p-6 sm:block">
-          <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
-            {listItems.length} {listItems.length === 1 ? "title" : "titles"}
-            {activeList.subtitle ? ` · ${activeList.subtitle}` : ""}
-          </p>
-          <h1 className="mt-1 flex items-center gap-3 font-display text-4xl font-extrabold text-[#bf574f]">
-            {isFavorites && <Heart className="h-8 w-8 fill-[#bf574f] text-[#bf574f]" />}
-            <span>{activeList.name}</span>
-          </h1>
-          {activeList.description && (
-            <p className="mt-2 max-w-2xl text-sm text-[#5c4b3f]">{activeList.description}</p>
-          )}
+        {(mobileSearchOpen || searchQuery) && (
+          <div className="relative sm:hidden">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search titles..."
+              className="h-9 w-full border border-[#5c4b3f]/32 bg-[#f6f0df] pl-9 pr-8 text-base text-[#342821] placeholder-[#7d6b5c] focus:border-[#bf574f] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7d6b5c] hover:text-[#bf574f]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Desktop: banner header with inline search on right */}
+        <div className="retro-card hidden border-l-4 border-l-[#bf574f] p-6 sm:flex sm:items-center sm:justify-between sm:gap-6">
+          <div className="min-w-0">
+            <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
+              {trimmedSearch
+                ? `${visibleItems.length} of ${listItems.length} titles`
+                : `${listItems.length} ${listItems.length === 1 ? "title" : "titles"}`}
+              {activeList.subtitle ? ` · ${activeList.subtitle}` : ""}
+            </p>
+            <h1 className="mt-1 flex items-center gap-3 font-display text-4xl font-extrabold text-[#bf574f]">
+              {isFavorites && <Heart className="h-8 w-8 shrink-0 fill-[#bf574f] text-[#bf574f]" />}
+              <span className="truncate">{activeList.name}</span>
+            </h1>
+            {activeList.description && (
+              <p className="mt-2 max-w-2xl text-sm text-[#5c4b3f]">{activeList.description}</p>
+            )}
+          </div>
+          <div className="relative w-64 shrink-0 md:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search titles..."
+              className="h-10 w-full border border-[#5c4b3f]/30 bg-[#eae1c9]/70 pl-9 pr-8 text-xs font-medium text-[#342821] placeholder-[#7d6b5c] focus:border-[#bf574f] focus:bg-[#f6f0df] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7d6b5c] hover:text-[#bf574f]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {listItems.length === 0 ? (
@@ -111,9 +185,22 @@ function EditorsListsContent() {
               Nothing in this list yet
             </p>
           </div>
+        ) : visibleItems.length === 0 ? (
+          <div className="retro-card px-6 py-14 text-center">
+            <p className="font-display text-2xl font-bold text-[#342821]">
+              No matching titles
+            </p>
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="ribbon-btn ribbon-btn-teal mt-4"
+            >
+              Clear Search
+            </button>
+          </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 md:grid-cols-4 lg:grid-cols-5">
-            {listItems.map((it) => (
+            {visibleItems.map((it) => (
               <div key={it.id} onClickCapture={() => saveScroll(scrollKey)}>
                 <MediaCard
                   item={it}

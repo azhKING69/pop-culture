@@ -70,6 +70,8 @@ function MyListsContent() {
     listParam === "artists" ? ARTISTS_VIEW_ID : listParam;
   const [selectedListId, setSelectedListId] = useState<string | null>(resolvedListParam);
   const [artistFlag, setArtistFlag] = useState<ArtistFlag>(initialArtistFlag);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const restoredScrollRef = useRef<string | null>(null);
   const enrichedArtistsRef = useRef<Set<string>>(new Set());
 
@@ -159,14 +161,20 @@ function MyListsContent() {
   }, [favoriteArtists]);
 
   const filteredFavoriteArtists = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     const base =
       artistFlag === "all"
         ? favoriteArtists
         : favoriteArtists.filter((a) => getArtistBucket(a) === artistFlag);
-    return [...base].sort((a, b) =>
+    const matching = q
+      ? base.filter((a) =>
+          `${a.name} ${a.role || ""} ${getArtistRoleLabel(a)}`.toLowerCase().includes(q)
+        )
+      : base;
+    return [...matching].sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
     );
-  }, [favoriteArtists, artistFlag]);
+  }, [favoriteArtists, artistFlag, searchQuery]);
 
   const scrollKey =
     selectedListId === ARTISTS_VIEW_ID
@@ -193,6 +201,12 @@ function MyListsContent() {
   const [removeMode, setRemoveMode] = useState(false);
   const [pickerQuery, setPickerQuery] = useState("");
   const [pickerFilter, setPickerFilter] = useState<"all" | "in" | "out">("all");
+
+  // Clear filter search whenever user switches list or returns to overview
+  useEffect(() => {
+    setSearchQuery("");
+    setMobileSearchOpen(false);
+  }, [selectedListId]);
 
   // Press-and-hold drag-to-reorder state (custom lists only; Favorites #1 and Artists #2 stay pinned)
   type DragState = {
@@ -580,6 +594,19 @@ function MyListsContent() {
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
+              onClick={() => setMobileSearchOpen((o) => !o)}
+              aria-label="Search"
+              title="Search"
+              className={`inline-flex h-8 w-8 items-center justify-center border text-xs font-bold transition-colors sm:hidden ${
+                mobileSearchOpen || searchQuery
+                  ? "border-[#3f7d7e] bg-[#3f7d7e] text-[#f6f0df]"
+                  : "border-[#5c4b3f]/35 bg-[#f6f0df] text-[#342821]"
+              }`}
+            >
+              <Search className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setPickerOpen((o) => !o);
                 setRemoveMode(false);
@@ -618,19 +645,66 @@ function MyListsContent() {
             <span className="truncate">Artists</span>
           </h1>
           <span className="shrink-0 font-ticket text-[10px] font-bold uppercase tracking-[0.08em] text-[#3f7d7e]">
-            {favoriteArtists.length} {favoriteArtists.length === 1 ? "artist" : "artists"}
+            {searchQuery.trim()
+              ? `${filteredFavoriteArtists.length} / ${artistCounts[artistFlag]}`
+              : `${favoriteArtists.length} ${favoriteArtists.length === 1 ? "artist" : "artists"}`}
           </span>
         </div>
 
-        {/* Desktop: original card header (untouched) */}
-        <div className="retro-card hidden border-l-4 border-l-[#342821] p-6 sm:block">
-          <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
-            {favoriteArtists.length} {favoriteArtists.length === 1 ? "artist" : "artists"}
-          </p>
-          <h1 className="mt-1 flex items-center gap-3 font-display text-4xl font-extrabold text-[#bf574f]">
-            <Users className="h-8 w-8 text-[#342821]" />
-            <span>Artists</span>
-          </h1>
+        {(mobileSearchOpen || searchQuery) && (
+          <div className="relative sm:hidden">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search artists..."
+              className="h-9 w-full border border-[#5c4b3f]/32 bg-[#f6f0df] pl-9 pr-8 text-base text-[#342821] placeholder-[#7d6b5c] focus:border-[#bf574f] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7d6b5c] hover:text-[#bf574f]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Desktop: banner header with inline search on right */}
+        <div className="retro-card hidden border-l-4 border-l-[#342821] p-6 sm:flex sm:items-center sm:justify-between sm:gap-6">
+          <div className="min-w-0">
+            <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
+              {searchQuery.trim()
+                ? `${filteredFavoriteArtists.length} of ${artistCounts[artistFlag]} artists`
+                : `${favoriteArtists.length} ${favoriteArtists.length === 1 ? "artist" : "artists"}`}
+            </p>
+            <h1 className="mt-1 flex items-center gap-3 font-display text-4xl font-extrabold text-[#bf574f]">
+              <Users className="h-8 w-8 shrink-0 text-[#342821]" />
+              <span className="truncate">Artists</span>
+            </h1>
+          </div>
+          <div className="relative w-64 shrink-0 md:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search artists..."
+              className="h-10 w-full border border-[#5c4b3f]/30 bg-[#eae1c9]/70 pl-9 pr-8 text-xs font-medium text-[#342821] placeholder-[#7d6b5c] focus:border-[#bf574f] focus:bg-[#f6f0df] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7d6b5c] hover:text-[#bf574f]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* 3 Role Flags: Actors · Actresses · Directors (+ All) */}
@@ -785,14 +859,17 @@ function MyListsContent() {
         ) : filteredFavoriteArtists.length === 0 ? (
           <div className="retro-card px-6 py-14 text-center">
             <p className="font-display text-2xl font-bold text-[#342821]">
-              No {artistFlag} yet
+              {searchQuery.trim() ? "No matching artists" : `No ${artistFlag} yet`}
             </p>
             <button
               type="button"
-              onClick={() => setArtistFlag("all")}
+              onClick={() => {
+                setSearchQuery("");
+                if (!searchQuery.trim()) setArtistFlag("all");
+              }}
               className="ribbon-btn ribbon-btn-teal mt-4"
             >
-              Show All Artists
+              {searchQuery.trim() ? "Clear Search" : "Show All Artists"}
             </button>
           </div>
         ) : (
@@ -869,6 +946,14 @@ function MyListsContent() {
       .map((id) => getById(id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
       .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || b.year - a.year);
+    const trimmedSearch = searchQuery.trim().toLowerCase();
+    const visibleItems = trimmedSearch
+      ? listItems.filter((it) =>
+          `${it.title} ${it.originalTitle || ""} ${it.year} ${it.director} ${it.genres.join(" ")}`
+            .toLowerCase()
+            .includes(trimmedSearch)
+        )
+      : listItems;
 
     return (
       <div className="space-y-4 animate-fade-up sm:space-y-6">
@@ -888,6 +973,19 @@ function MyListsContent() {
             <span className="hidden sm:inline">My Lists</span>
           </button>
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((o) => !o)}
+              aria-label="Search"
+              title="Search"
+              className={`inline-flex h-8 w-8 items-center justify-center border text-xs font-bold transition-colors sm:hidden ${
+                mobileSearchOpen || searchQuery
+                  ? "border-[#3f7d7e] bg-[#3f7d7e] text-[#f6f0df]"
+                  : "border-[#5c4b3f]/35 bg-[#f6f0df] text-[#342821]"
+              }`}
+            >
+              <Search className="h-4 w-4" />
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -958,23 +1056,70 @@ function MyListsContent() {
             <span className="truncate">{activeList.name}</span>
           </h1>
           <span className="shrink-0 font-ticket text-[10px] font-bold uppercase tracking-[0.08em] text-[#3f7d7e]">
-            {listItems.length} {listItems.length === 1 ? "title" : "titles"}
+            {trimmedSearch
+              ? `${visibleItems.length} / ${listItems.length}`
+              : `${listItems.length} ${listItems.length === 1 ? "title" : "titles"}`}
           </span>
         </div>
 
-        {/* Desktop: original card header (untouched) */}
-        <div className="retro-card hidden border-l-4 border-l-[#bf574f] p-6 sm:block">
-          <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
-            {listItems.length} {listItems.length === 1 ? "title" : "titles"}
-            {!isFavorites && activeList.subtitle ? ` · ${activeList.subtitle}` : ""}
-          </p>
-          <h1 className="mt-1 flex items-center gap-3 font-display text-4xl font-extrabold text-[#bf574f]">
-            {isFavorites && <Heart className="h-8 w-8 fill-[#bf574f] text-[#bf574f]" />}
-            <span>{activeList.name}</span>
-          </h1>
-          {activeList.description && (
-            <p className="mt-2 max-w-2xl text-sm text-[#5c4b3f]">{activeList.description}</p>
-          )}
+        {(mobileSearchOpen || searchQuery) && (
+          <div className="relative sm:hidden">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search titles..."
+              className="h-9 w-full border border-[#5c4b3f]/32 bg-[#f6f0df] pl-9 pr-8 text-base text-[#342821] placeholder-[#7d6b5c] focus:border-[#bf574f] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7d6b5c] hover:text-[#bf574f]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Desktop: banner header with inline search on right */}
+        <div className="retro-card hidden border-l-4 border-l-[#bf574f] p-6 sm:flex sm:items-center sm:justify-between sm:gap-6">
+          <div className="min-w-0">
+            <p className="font-ticket text-xs font-bold uppercase tracking-[0.12em] text-[#3f7d7e]">
+              {trimmedSearch
+                ? `${visibleItems.length} of ${listItems.length} titles`
+                : `${listItems.length} ${listItems.length === 1 ? "title" : "titles"}`}
+              {!isFavorites && activeList.subtitle ? ` · ${activeList.subtitle}` : ""}
+            </p>
+            <h1 className="mt-1 flex items-center gap-3 font-display text-4xl font-extrabold text-[#bf574f]">
+              {isFavorites && <Heart className="h-8 w-8 shrink-0 fill-[#bf574f] text-[#bf574f]" />}
+              <span className="truncate">{activeList.name}</span>
+            </h1>
+            {activeList.description && (
+              <p className="mt-2 max-w-2xl text-sm text-[#5c4b3f]">{activeList.description}</p>
+            )}
+          </div>
+          <div className="relative w-64 shrink-0 md:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7d6b5c]" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search titles..."
+              className="h-10 w-full border border-[#5c4b3f]/30 bg-[#eae1c9]/70 pl-9 pr-8 text-xs font-medium text-[#342821] placeholder-[#7d6b5c] focus:border-[#bf574f] focus:bg-[#f6f0df] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#7d6b5c] hover:text-[#bf574f]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {pickerOpen && (
@@ -1097,9 +1242,22 @@ function MyListsContent() {
               <Plus className="h-3.5 w-3.5" /> Add Titles
             </button>
           </div>
+        ) : visibleItems.length === 0 ? (
+          <div className="retro-card px-6 py-14 text-center">
+            <p className="font-display text-2xl font-bold text-[#342821]">
+              No matching titles
+            </p>
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="ribbon-btn ribbon-btn-teal mt-4"
+            >
+              Clear Search
+            </button>
+          </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 md:grid-cols-4 lg:grid-cols-5">
-            {listItems.map((it) => (
+            {visibleItems.map((it) => (
               <div key={it.id} onClickCapture={() => saveScroll(scrollKey)}>
                 <MediaCard
                   item={it}
