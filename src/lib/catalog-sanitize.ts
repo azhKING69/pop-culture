@@ -155,16 +155,15 @@ export function itemContentSignature(it: MediaItem): string {
 }
 
 export function listsContentSignature(lists: CustomList[]): string {
+  // Preserve array order so Editor's list reordering is detected as a publishable diff.
   return JSON.stringify(
-    lists
-      .map((l) => ({
-        id: l.id,
-        name: l.name,
-        subtitle: l.subtitle || "",
-        description: l.description || "",
-        itemIds: [...(l.itemIds || [])].sort(),
-      }))
-      .sort((a, b) => a.id.localeCompare(b.id))
+    lists.map((l) => ({
+      id: l.id,
+      name: l.name,
+      subtitle: l.subtitle || "",
+      description: l.description || "",
+      itemIds: [...(l.itemIds || [])].sort(),
+    }))
   );
 }
 

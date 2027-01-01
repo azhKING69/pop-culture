@@ -48,6 +48,7 @@ function MyListsContent() {
     createUserList,
     updateUserList,
     deleteUserList,
+    reorderUserLists,
     toggleItemInUserList,
   } = useArchive();
 
@@ -162,6 +163,288 @@ function MyListsContent() {
   const [removeMode, setRemoveMode] = useState(false);
   const [pickerQuery, setPickerQuery] = useState("");
   const [pickerFilter, setPickerFilter] = useState<"all" | "in" | "out">("all");
+
+  // Press-and-hold drag-to-reorder state (custom lists only; Favorites #1 and Artists #2 stay pinned)
+  type DragState = {
+    id: string;
+    overId: string;
+    originLeft: number;
+    originTop: number;
+    originWidth: number;
+    originHeight: number;
+    dx: number;
+    dy: number;
+  };
+  const [dragState, setDragState] = useState<DragState | null>(null);
+  const [holdId, setHoldId] = useState<string | null>(null);
+  const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const holdTimerRef = useRef<number | null>(null);
+  const pendingDragRef = useRef<{
+    id: string;
+    pointerId: number;
+    pointerType: string;
+    startX: number;
+    startY: number;
+  } | null>(null);
+  const activeDragRef = useRef<{
+    id: string;
+    overId: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originLeft: number;
+    originTop: number;
+    originWidth: number;
+    originHeight: number;
+    slotIds: string[];
+    slotRects: DOMRect[];
+  } | null>(null);
+  const justDraggedRef = useRef(false);
+
+  const customLists = useMemo(
+    () => userLists.filter((l) => l.id !== FAVORITES_LIST_ID && !l.locked),
+    [userLists]
+  );
+  const customListsRef = useRef(customLists);
+  customListsRef.current = customLists;
+  const reorderUserListsRef = useRef(reorderUserLists);
+  reorderUserListsRef.current = reorderUserLists;
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  const activateDrag = (
+    id: string,
+    pointerId: number,
+    startX: number,
+    startY: number,
+    currentX: number,
+    currentY: number
+  ) => {
+    const el = cardRefs.current.get(id);
+    if (!el) return;
+    const slotIds = customListsRef.current.map((l) => l.id);
+    const slotRects = slotIds.map((sid) => {
+      const node = cardRefs.current.get(sid);
+      return node ? node.getBoundingClientRect() : new DOMRect();
+    });
+    const rect = el.getBoundingClientRect();
+    activeDragRef.current = {
+      id,
+      overId: id,
+      pointerId,
+      startX,
+      startY,
+      originLeft: rect.left,
+      originTop: rect.top,
+      originWidth: rect.width,
+      originHeight: rect.height,
+      slotIds,
+      slotRects,
+    };
+    justDraggedRef.current = true;
+    setHoldId(null);
+    setDragState({
+      id,
+      overId: id,
+      originLeft: rect.left,
+      originTop: rect.top,
+      originWidth: rect.width,
+      originHeight: rect.height,
+      dx: currentX - startX,
+      dy: currentY - startY,
+    });
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      try {
+        navigator.vibrate(12);
+      } catch {
+        // ignore vibration permission errors
+      }
+    }
+  };
+
+  const finishDrag = (commit: boolean) => {
+    clearHoldTimer();
+    pendingDragRef.current = null;
+    setHoldId(null);
+    const active = activeDragRef.current;
+    activeDragRef.current = null;
+    setDragState(null);
+    if (active && commit && active.id !== active.overId) {
+      const fromIdx = active.slotIds.indexOf(active.id);
+      const toIdx = active.slotIds.indexOf(active.overId);
+      if (fromIdx !== -1 && toIdx !== -1) {
+        const nextOrder = [...active.slotIds];
+        const [moved] = nextOrder.splice(fromIdx, 1);
+        nextOrder.splice(toIdx, 0, moved);
+        reorderUserListsRef.current(nextOrder);
+      }
+    }
+    window.setTimeout(() => {
+      justDraggedRef.current = false;
+    }, 60);
+  };
+
+  const handleFlagPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    listId: string
+  ) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    if (customLists.length < 2) return;
+    clearHoldTimer();
+    pendingDragRef.current = {
+      id: listId,
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
+      startX: e.clientX,
+      startY: e.clientY,
+    };
+    setHoldId(listId);
+    const delay = e.pointerType === "touch" ? 220 : 180;
+    holdTimerRef.current = window.setTimeout(() => {
+      const pending = pendingDragRef.current;
+      if (!pending || pending.id !== listId) return;
+      pendingDragRef.current = null;
+      activateDrag(
+        pending.id,
+        pending.pointerId,
+        pending.startX,
+        pending.startY,
+        pending.startX,
+        pending.startY
+      );
+    }, delay);
+  };
+
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      const pending = pendingDragRef.current;
+      if (pending && e.pointerId === pending.pointerId) {
+        const dist = Math.hypot(e.clientX - pending.startX, e.clientY - pending.startY);
+        if (pending.pointerType === "touch") {
+          // Finger scrolled before hold elapsed — cancel hold so native scroll stays smooth
+          if (dist > 8) {
+            clearHoldTimer();
+            pendingDragRef.current = null;
+            setHoldId(null);
+          }
+        } else if (dist > 5) {
+          // Desktop mouse moved while holding — begin dragging immediately
+          clearHoldTimer();
+          pendingDragRef.current = null;
+          activateDrag(
+            pending.id,
+            pending.pointerId,
+            pending.startX,
+            pending.startY,
+            e.clientX,
+            e.clientY
+          );
+        }
+        return;
+      }
+
+      const active = activeDragRef.current;
+      if (!active || e.pointerId !== active.pointerId) return;
+      if (e.cancelable) e.preventDefault();
+
+      // Determine target slot from captured start rects (avoids feedback oscillation)
+      let hitId = active.overId;
+      let bestDist = Infinity;
+      for (let i = 0; i < active.slotRects.length; i++) {
+        const r = active.slotRects[i];
+        if (
+          e.clientX >= r.left &&
+          e.clientX <= r.right &&
+          e.clientY >= r.top &&
+          e.clientY <= r.bottom
+        ) {
+          hitId = active.slotIds[i];
+          bestDist = 0;
+          break;
+        }
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const d = Math.hypot(e.clientX - cx, e.clientY - cy);
+        if (d < bestDist) {
+          bestDist = d;
+          hitId = active.slotIds[i];
+        }
+      }
+      active.overId = hitId;
+      setDragState({
+        id: active.id,
+        overId: hitId,
+        originLeft: active.originLeft,
+        originTop: active.originTop,
+        originWidth: active.originWidth,
+        originHeight: active.originHeight,
+        dx: e.clientX - active.startX,
+        dy: e.clientY - active.startY,
+      });
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (pendingDragRef.current && e.pointerId === pendingDragRef.current.pointerId) {
+        clearHoldTimer();
+        pendingDragRef.current = null;
+        setHoldId(null);
+      }
+      if (activeDragRef.current && e.pointerId === activeDragRef.current.pointerId) {
+        finishDrag(true);
+      }
+    };
+
+    const onPointerCancel = (e: PointerEvent) => {
+      if (pendingDragRef.current && e.pointerId === pendingDragRef.current.pointerId) {
+        clearHoldTimer();
+        pendingDragRef.current = null;
+        setHoldId(null);
+      }
+      if (activeDragRef.current && e.pointerId === activeDragRef.current.pointerId) {
+        finishDrag(false);
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && activeDragRef.current) {
+        e.stopImmediatePropagation();
+        finishDrag(false);
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove, { passive: false });
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      clearHoldTimer();
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerCancel);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, []);
+
+  const displayCustomLists = useMemo(() => {
+    if (!dragState || dragState.id === dragState.overId) return customLists;
+    const fromIdx = customLists.findIndex((l) => l.id === dragState.id);
+    const toIdx = customLists.findIndex((l) => l.id === dragState.overId);
+    if (fromIdx === -1 || toIdx === -1) return customLists;
+    const next = [...customLists];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    return next;
+  }, [customLists, dragState]);
+
+  const draggedList = useMemo(
+    () => (dragState ? customLists.find((l) => l.id === dragState.id) || null : null),
+    [customLists, dragState]
+  );
 
   const [name, setName] = useState("");
   const [subtitle, setSubtitle] = useState("");
@@ -898,38 +1181,54 @@ function MyListsContent() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
-        {userLists.map((list, listIdx) => {
-          const isFavorites = list.id === FAVORITES_LIST_ID || Boolean(list.locked);
-          const allEntries = list.itemIds
-            .map((id) => getById(id))
-            .filter((x): x is NonNullable<typeof x> => Boolean(x))
-            .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
-          const preview = allEntries.slice(0, 3);
-          const remaining = Math.max(0, allEntries.length - 3);
-
+        {(() => {
           const stackStyles = [
             "left-0 top-0 z-30 w-[62%] shadow-[0_12px_24px_-8px_rgba(42,30,22,0.5)] group-hover:-translate-y-0.5",
             "left-[19%] top-3.5 z-20 w-[62%] shadow-[0_10px_20px_-8px_rgba(42,30,22,0.42)] group-hover:translate-x-0.5",
             "left-[38%] top-7 z-10 w-[62%] shadow-[0_8px_16px_-8px_rgba(42,30,22,0.36)] group-hover:translate-x-1",
           ];
-
+          const favList =
+            userLists.find((l) => l.id === FAVORITES_LIST_ID || Boolean(l.locked)) || null;
           const artistPreview = favoriteArtists.slice(0, 3);
           const artistRemaining = Math.max(0, favoriteArtists.length - 3);
 
-          return (
-            <React.Fragment key={list.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  saveScroll("/my-lists");
-                  setSelectedListId(list.id);
-                  router.push(`/my-lists?list=${encodeURIComponent(list.id)}`, { scroll: true });
-                }}
-                className="group flex h-full flex-col text-left"
-              >
+          const renderListFace = (
+            list: (typeof userLists)[number],
+            options?: { draggable?: boolean; floating?: boolean; holding?: boolean }
+          ) => {
+            const isFavorites = list.id === FAVORITES_LIST_ID || Boolean(list.locked);
+            const allEntries = list.itemIds
+              .map((id) => getById(id))
+              .filter((x): x is NonNullable<typeof x> => Boolean(x))
+              .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+            const preview = allEntries.slice(0, 3);
+            const remaining = Math.max(0, allEntries.length - 3);
+            const draggable = Boolean(options?.draggable);
+            const floating = Boolean(options?.floating);
+            const holding = Boolean(options?.holding);
+
+            const openList = () => {
+              if (floating || justDraggedRef.current) return;
+              saveScroll("/my-lists");
+              setSelectedListId(list.id);
+              router.push(`/my-lists?list=${encodeURIComponent(list.id)}`, { scroll: true });
+            };
+
+            return (
+              <div className={`group flex h-full flex-col text-left ${floating ? "pointer-events-none select-none" : ""}`}>
                 <div
-                  className={`ribbon-pill max-w-full self-start text-xs font-bold text-[#f6f0df] ${
+                  onPointerDown={draggable ? (e) => handleFlagPointerDown(e, list.id) : undefined}
+                  onContextMenu={draggable ? (e) => e.preventDefault() : undefined}
+                  onClick={openList}
+                  title={draggable && customLists.length > 1 ? "Hold and drag to reorder" : undefined}
+                  className={`ribbon-pill max-w-full self-start text-xs font-bold text-[#f6f0df] transition-transform duration-150 ${
                     isFavorites ? "bg-[#342821]" : "bg-[#bf574f]"
+                  } ${
+                    draggable && customLists.length > 1
+                      ? "cursor-grab touch-pan-y select-none active:cursor-grabbing"
+                      : "cursor-pointer"
+                  } ${holding ? "scale-[1.04] shadow-md" : ""} ${
+                    floating ? "shadow-lg ring-2 ring-[#342821]/25" : ""
                   }`}
                 >
                   {isFavorites && (
@@ -938,7 +1237,15 @@ function MyListsContent() {
                   <span className="truncate">{list.name}</span>
                 </div>
 
-                <div className="retro-card mt-1.5 flex w-full flex-1 flex-col p-2.5 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-[#bf574f]/65 sm:mt-2 sm:p-3.5">
+                <button
+                  type="button"
+                  onClick={openList}
+                  className={`retro-card mt-1.5 flex w-full flex-1 flex-col p-2.5 text-left transition-all duration-200 sm:mt-2 sm:p-3.5 ${
+                    floating
+                      ? "border-[#bf574f] shadow-[0_22px_36px_-12px_rgba(42,30,22,0.5)]"
+                      : "group-hover:-translate-y-1 group-hover:border-[#bf574f]/65"
+                  }`}
+                >
                   {/* Cascading 3-card stacked poster deck (latest release on top) */}
                   <div className="relative aspect-[1/1.06] w-full">
                     {preview.length > 0 ? (
@@ -956,6 +1263,7 @@ function MyListsContent() {
                                 alt={it.title}
                                 loading="lazy"
                                 decoding="async"
+                                draggable={false}
                                 className="h-full w-full object-cover object-center"
                               />
                             ) : (
@@ -1007,99 +1315,162 @@ function MyListsContent() {
                       </ul>
                     )}
                   </div>
+                </button>
+              </div>
+            );
+          };
+
+          return (
+            <>
+              {/* Pinned #1: Favorites */}
+              {favList && (
+                <div key={favList.id} className="h-full">
+                  {renderListFace(favList, { draggable: false })}
+                </div>
+              )}
+
+              {/* Pinned #2: Artists */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (justDraggedRef.current) return;
+                  saveScroll("/my-lists");
+                  setSelectedListId(ARTISTS_VIEW_ID);
+                  router.push("/my-lists?list=artists", { scroll: true });
+                }}
+                className="group flex h-full flex-col text-left"
+              >
+                <div className="ribbon-pill max-w-full self-start bg-[#342821] text-xs font-bold text-[#f6f0df]">
+                  <Users className="h-3 w-3 shrink-0 text-[#62a5a6]" />
+                  <span className="truncate">Artists</span>
+                </div>
+
+                <div className="retro-card mt-1.5 flex w-full flex-1 flex-col p-2.5 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-[#bf574f]/65 sm:mt-2 sm:p-3.5">
+                  <div className="relative aspect-[1/1.06] w-full">
+                    {artistPreview.length > 0 ? (
+                      artistPreview.map((artist, idx) => {
+                        const initials = artist.name
+                          .split(/\s+/)
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((w) => w[0]?.toUpperCase() || "")
+                          .join("");
+                        return (
+                          <div
+                            key={artist.slug}
+                            className={`absolute aspect-[2/3] overflow-hidden border-[4px] border-[#f6f0df] bg-[#342821] transition-transform duration-200 ${stackStyles[idx]}`}
+                          >
+                            {artist.profileUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={artist.profileUrl}
+                                alt={artist.name}
+                                loading="lazy"
+                                decoding="async"
+                                draggable={false}
+                                className="h-full w-full object-cover object-top"
+                              />
+                            ) : (
+                              <div className="flex h-full items-center justify-center p-2 text-center font-display text-lg font-extrabold text-[#eae1c9]">
+                                {initials || "?"}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="flex h-full flex-col items-center justify-center gap-2 bg-[#eae1c9] px-3 text-center">
+                        <Users className="h-6 w-6 text-[#3f7d7e]/60" />
+                        <span className="font-ticket text-[11px] text-[#7d6b5c]">
+                          Favorite directors &amp; actors
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex flex-1 flex-col border-t border-dashed border-[#5c4b3f]/25 pt-2.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                      <span className="truncate text-[#3f7d7e]">People</span>
+                      <span className="shrink-0 font-ticket text-[10px] text-[#7d6b5c]">
+                        {favoriteArtists.length}{" "}
+                        {favoriteArtists.length === 1 ? "artist" : "artists"}
+                      </span>
+                    </div>
+
+                    {artistPreview.length > 0 && (
+                      <ul className="mt-2 space-y-0.5 text-xs text-[#342821]">
+                        {artistPreview.map((artist, idx) => (
+                          <li key={artist.slug} className="flex items-baseline gap-1.5">
+                            <span className="shrink-0 font-ticket text-[9px] text-[#9e8e7e]">
+                              {idx + 1}.
+                            </span>
+                            <span className="truncate font-medium">{artist.name}</span>
+                          </li>
+                        ))}
+                        {artistRemaining > 0 && (
+                          <li className="pt-0.5 font-ticket text-[10px] text-[#7d6b5c]">
+                            +{artistRemaining} more
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               </button>
 
-              {listIdx === 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    saveScroll("/my-lists");
-                    setSelectedListId(ARTISTS_VIEW_ID);
-                    router.push("/my-lists?list=artists", { scroll: true });
-                  }}
-                  className="group flex h-full flex-col text-left"
-                >
-                  <div className="ribbon-pill max-w-full self-start bg-[#342821] text-xs font-bold text-[#f6f0df]">
-                    <Users className="h-3 w-3 shrink-0 text-[#62a5a6]" />
-                    <span className="truncate">Artists</span>
-                  </div>
-
-                  <div className="retro-card mt-1.5 flex w-full flex-1 flex-col p-2.5 transition-all duration-200 group-hover:-translate-y-1 group-hover:border-[#bf574f]/65 sm:mt-2 sm:p-3.5">
-                    <div className="relative aspect-[1/1.06] w-full">
-                      {artistPreview.length > 0 ? (
-                        artistPreview.map((artist, idx) => {
-                          const initials = artist.name
-                            .split(/\s+/)
-                            .filter(Boolean)
-                            .slice(0, 2)
-                            .map((w) => w[0]?.toUpperCase() || "")
-                            .join("");
-                          return (
-                            <div
-                              key={artist.slug}
-                              className={`absolute aspect-[2/3] overflow-hidden border-[4px] border-[#f6f0df] bg-[#342821] transition-transform duration-200 ${stackStyles[idx]}`}
-                            >
-                              {artist.profileUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={artist.profileUrl}
-                                  alt={artist.name}
-                                  loading="lazy"
-                                  decoding="async"
-                                  className="h-full w-full object-cover object-top"
-                                />
-                              ) : (
-                                <div className="flex h-full items-center justify-center p-2 text-center font-display text-lg font-extrabold text-[#eae1c9]">
-                                  {initials || "?"}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })
-                      ) : (
-                        <div className="flex h-full flex-col items-center justify-center gap-2 bg-[#eae1c9] px-3 text-center">
-                          <Users className="h-6 w-6 text-[#3f7d7e]/60" />
-                          <span className="font-ticket text-[11px] text-[#7d6b5c]">
-                            Favorite directors &amp; actors
-                          </span>
+              {/* Draggable custom lists (#3+) */}
+              {displayCustomLists.map((list) => {
+                const isPlaceholder = dragState?.id === list.id;
+                return (
+                  <div
+                    key={list.id}
+                    ref={(node) => {
+                      if (node) cardRefs.current.set(list.id, node);
+                      else cardRefs.current.delete(list.id);
+                    }}
+                    className={`h-full transition-transform duration-150 ${
+                      isPlaceholder ? "opacity-35" : ""
+                    }`}
+                  >
+                    {isPlaceholder ? (
+                      <div className="flex h-full flex-col">
+                        <div className="ribbon-pill max-w-full self-start border border-dashed border-[#bf574f]/60 bg-[#bf574f]/15 text-xs font-bold text-[#bf574f]/60">
+                          <span className="truncate">{list.name}</span>
                         </div>
-                      )}
-                    </div>
-
-                    <div className="mt-3 flex flex-1 flex-col border-t border-dashed border-[#5c4b3f]/25 pt-2.5">
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                        <span className="truncate text-[#3f7d7e]">People</span>
-                        <span className="shrink-0 font-ticket text-[10px] text-[#7d6b5c]">
-                          {favoriteArtists.length}{" "}
-                          {favoriteArtists.length === 1 ? "artist" : "artists"}
-                        </span>
+                        <div className="mt-1.5 flex-1 border-2 border-dashed border-[#bf574f]/50 bg-[#eae1c9]/50 sm:mt-2" />
                       </div>
-
-                      {artistPreview.length > 0 && (
-                        <ul className="mt-2 space-y-0.5 text-xs text-[#342821]">
-                          {artistPreview.map((artist, idx) => (
-                            <li key={artist.slug} className="flex items-baseline gap-1.5">
-                              <span className="shrink-0 font-ticket text-[9px] text-[#9e8e7e]">
-                                {idx + 1}.
-                              </span>
-                              <span className="truncate font-medium">{artist.name}</span>
-                            </li>
-                          ))}
-                          {artistRemaining > 0 && (
-                            <li className="pt-0.5 font-ticket text-[10px] text-[#7d6b5c]">
-                              +{artistRemaining} more
-                            </li>
-                          )}
-                        </ul>
-                      )}
-                    </div>
+                    ) : (
+                      renderListFace(list, {
+                        draggable: true,
+                        holding: holdId === list.id,
+                      })
+                    )}
                   </div>
-                </button>
+                );
+              })}
+
+              {/* Floating drag ghost (glued 1:1 to pointer across desktop & mobile) */}
+              {dragState && draggedList && (
+                <ModalPortal>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none fixed z-[90]"
+                    style={{
+                      left: dragState.originLeft,
+                      top: dragState.originTop,
+                      width: dragState.originWidth,
+                      height: dragState.originHeight,
+                      transform: `translate3d(${dragState.dx}px, ${dragState.dy}px, 0) scale(1.03) rotate(-1.5deg)`,
+                      willChange: "transform",
+                    }}
+                  >
+                    {renderListFace(draggedList, { floating: true })}
+                  </div>
+                </ModalPortal>
               )}
-            </React.Fragment>
+            </>
           );
-        })}
+        })()}
       </div>
 
       {createOpen && (

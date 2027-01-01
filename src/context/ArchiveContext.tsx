@@ -127,6 +127,7 @@ interface ArchiveContextValue {
   createUserList: (name: string, subtitle: string, description: string, itemIds?: string[]) => CustomList;
   updateUserList: (id: string, patch: Partial<CustomList>) => void;
   deleteUserList: (id: string) => void;
+  reorderUserLists: (orderedCustomIds: string[]) => void;
   toggleItemInUserList: (listId: string, mediaId: string) => void;
 
   // Favorite Artists (directors, creators, actors)
@@ -805,6 +806,30 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
     [notify]
   );
 
+  const reorderUserLists = useCallback(
+    (orderedCustomIds: string[]) => {
+      setUserLists((prev) => {
+        const custom = prev.filter((l) => l.id !== FAVORITES_LIST_ID);
+        const byIdMap = new Map(custom.map((l) => [l.id, l]));
+        const reordered: CustomList[] = [];
+        const seen = new Set<string>();
+        for (const id of orderedCustomIds) {
+          const found = byIdMap.get(id);
+          if (found && !seen.has(id)) {
+            reordered.push(found);
+            seen.add(id);
+          }
+        }
+        // Append any list not present in orderedCustomIds so nothing is ever lost
+        for (const l of custom) {
+          if (!seen.has(l.id)) reordered.push(l);
+        }
+        return ensureFavoritesList(reordered);
+      });
+    },
+    []
+  );
+
   const toggleItemInUserList = useCallback(
     (listId: string, mediaId: string) => {
       if (listId === FAVORITES_LIST_ID) {
@@ -1185,6 +1210,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       createUserList,
       updateUserList,
       deleteUserList,
+      reorderUserLists,
       toggleItemInUserList,
       toggleFavoriteArtist,
       updateFavoriteArtist,
@@ -1236,6 +1262,7 @@ export function ArchiveProvider({ children }: { children: React.ReactNode }) {
       createUserList,
       updateUserList,
       deleteUserList,
+      reorderUserLists,
       toggleItemInUserList,
       toggleFavoriteArtist,
       updateFavoriteArtist,
